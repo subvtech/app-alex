@@ -11,6 +11,9 @@ on:
       - test
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   DOCKER_IMAGE: projetoalex/alex-app
 
@@ -67,16 +70,21 @@ jobs:
             google_client_id=${{ secrets.GOOGLE_CLIENT_ID }}
             hocuspocus_url=${{ steps.vars.outputs.hocuspocus_url }}
 
+  deploy:
+    needs: docker-build
+    if: github.ref_name == 'master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
       - name: Deploy to production server
-        if: github.ref_name == 'master'
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2  # v1.2.5
         with:
+          version: 1.8.2
           host: ${{ secrets.DEPLOY_SSH_HOST }}
-          username: ${{ secrets.DEPLOY_SSH_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
-            sudo /usr/bin/docker compose -f /root/services/alex/docker-compose.yml pull ${{ steps.vars.outputs.service }}
-            sudo /usr/bin/docker compose -f /root/services/alex/docker-compose.yml up -d ${{ steps.vars.outputs.service }}
+          username: deploy-alex
+          key: ${{ secrets.DEPLOY_ALEX_KEY }}
+          fingerprint: SHA256:uiGWN/y9zRIi2jt8g1CCBhpq4B8QQ+18mm5mJ7mzNjw  # ECDSA: o cliente da action prefere ECDSA a ED25519
+          script: app
 
   vercel-preview:
     if: github.event_name == 'pull_request'
