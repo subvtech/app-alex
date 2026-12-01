@@ -29,6 +29,7 @@
   },
   "startDate": "Sprint start",
   "endDate": "Sprint end",
+  "dateBeforeAllowedRange": "Date must be today or later and cannot be before the project start.",
   "successMessage": {
     "create": "Sprint(s) created successfully",
     "edit": "Sprint edited successfully"

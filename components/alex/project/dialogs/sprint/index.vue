@@ -86,7 +86,7 @@ interface sprintProps extends Omit<sprintType, 'interval' | 'start_at' | 'end_at
 interface propsType {
   sprintData: sprintProps;
   projectId: number;
-  projectEndDate: string;
+  projectEndDate: string | null;
   projectStartDate: string;
   sprintsLength: number;
 }
@@ -122,11 +122,42 @@ const currentProjectId = ref(props.projectId);
 const currentSprintId = ref(props.sprintData?.id);
 const currentProjectEndDate = ref(props.projectEndDate);
 
-const { handleSubmit } = useForm({
+const { handleSubmit, setFieldError } = useForm({
   validationSchema: createSprintRules,
 });
 
+const toDateOnly = (date?: string | Date | null) => {
+  if (!date) return null;
+  return date instanceof Date ? format(date, 'yyyy-MM-dd') : date.slice(0, 10);
+};
+
+const dateToString = (date: Date) => {
+  return format(date, 'yyyy-MM-dd');
+};
+
+const earliestAllowedDate = () => {
+  const today = dateToString(new Date());
+  const projectStartDate = toDateOnly(props.projectStartDate);
+
+  return projectStartDate && projectStartDate > today ? projectStartDate : today;
+};
+
 const onSubmit = handleSubmit(async (values) => {
+  const earliestDate = earliestAllowedDate();
+  const startDate = toDateOnly(values.startDate);
+  const endDate = toDateOnly(values.endDate);
+  const originalStartDate = currentSprintId.value ? toDateOnly(props.sprintData.start_at) : null;
+  const originalEndDate = currentSprintId.value ? toDateOnly(props.sprintData.end_at) : null;
+
+  if (startDate && startDate < earliestDate && startDate !== originalStartDate) {
+    setFieldError('startDate', t('components.projects.sprint.dateBeforeAllowedRange'));
+    return;
+  }
+  if (endDate && endDate < earliestDate && endDate !== originalEndDate) {
+    setFieldError('endDate', t('components.projects.sprint.dateBeforeAllowedRange'));
+    return;
+  }
+
   isLoading.value = true;
   try {
     const adjustToUserTimeZone = (dateStr: string) => {
@@ -180,21 +211,17 @@ const onSubmit = handleSubmit(async (values) => {
   }
 });
 
-const projectRange = (date: Date) => {
-  const projectStartDate = new Date(props.projectStartDate);
-  const projectEndDate = new Date(props.projectEndDate);
-  return date >= projectStartDate && date <= projectEndDate;
-};
+const projectRange = (date: string | Date) => {
+  const selectedDate = toDateOnly(date);
 
-const dateToString = (date: Date) => {
-  return format(date, 'yyyy-MM-dd');
+  return !!selectedDate && selectedDate >= earliestAllowedDate();
 };
 
 watch(dialog, (newValue) => {
   if (newValue) {
     if (props.sprintData?.id) {
-      const startDate = dateToString(new Date(props.sprintData.start_at));
-      const endDate = dateToString(new Date(props.sprintData.end_at));
+      const startDate = toDateOnly(props.sprintData.start_at) ?? '';
+      const endDate = toDateOnly(props.sprintData.end_at) ?? '';
       sprint.value = {
         ...props.sprintData,
         interval: getDurationInterval(startDate, endDate),
