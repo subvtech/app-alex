@@ -59,7 +59,7 @@
         :label="$t('components.projects.sprint.endDate')"
         :disabled="!isEndDateEnabled"
         hide-error
-        :allowed-dates="projectRange"
+        :allowed-dates="endDateRange"
       />
     </div>
   </alex-custom-dialog>
@@ -217,6 +217,15 @@ const projectRange = (date: string | Date) => {
   return !!selectedDate && selectedDate >= earliestAllowedDate();
 };
 
+const endDateRange = (date: string | Date) => {
+  const selectedDate = toDateOnly(date);
+  if (!selectedDate || selectedDate < earliestAllowedDate()) return false;
+  if (!sprint.value.start_at) return true;
+
+  const startDate = toDateOnly(sprint.value.start_at);
+  return !startDate || selectedDate >= startDate;
+};
+
 watch(dialog, (newValue) => {
   if (newValue) {
     if (props.sprintData?.id) {
@@ -263,6 +272,16 @@ watch(
     const startDate = new Date(year, month - 1, day);
     const endDate = addWeeks(startOfDay(startDate), weeks[newInterval]);
     sprint.value.end_at = dateToString(endDate);
+  },
+);
+
+watch(
+  () => sprint.value.start_at,
+  (newStartDate) => {
+    if (!newStartDate || sprint.value.interval !== 'custom') return;
+    if (!sprint.value.end_at || sprint.value.end_at < newStartDate) {
+      sprint.value.end_at = newStartDate;
+    }
   },
 );
 
