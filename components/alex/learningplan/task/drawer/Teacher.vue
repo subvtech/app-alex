@@ -103,7 +103,7 @@
         {{ $t('components.learningPlan.drawer.task.submission.label') }}
       </p>
       <v-row class="mx-0 mt-3 mb-4">
-        <v-col class="pa-0 d-flex align-center" cols="6">
+        <v-col class="pa-0 d-flex flex-column align-start" cols="6">
           <alex-custom-switch
             v-model="hasSubmission"
             :label="$t('components.learningPlan.drawer.task.submission.reqSubmission')"
@@ -122,8 +122,31 @@
             :label="$t('components.learningPlan.drawer.task.status.canChangeFromReview')"
           />
         </v-col>
+        <v-col v-if="hasSubmission" class="pa-0 d-flex align-center" cols="6">
+          <alex-custom-switch
+            v-model="allowTrailContribution"
+            :label="$t('components.learningPlan.drawer.task.submission.trailContribution.allow')"
+          />
+        </v-col>
+        <v-col v-if="hasSubmission && allowTrailContribution" class="mt-4 pa-0" cols="12">
+          <alex-inputs-select
+            v-model="contributionTrailId"
+            name="contributionTrail"
+            :label="$t('components.learningPlan.drawer.task.submission.trailContribution.trailLabel')"
+            :placeholder="$t('components.learningPlan.drawer.task.submission.trailContribution.trailPlaceholder')"
+            :info="$t('components.learningPlan.drawer.task.submission.trailContribution.allowHint')"
+            :items="contributionTrailOptions"
+            :disabled="!editable"
+            item-title="title"
+            item-value="id"
+            required
+          />
+        </v-col>
         <v-col v-if="hasSubmission" class="mt-4 pa-0" cols="12">
           <alex-learningplan-task-restrictions v-model="restrictionsValue" :edit="editable" />
+        </v-col>
+        <v-col v-if="hasSubmission" class="mt-6 pa-0" cols="12">
+          <alex-learningplan-task-submission-items-builder v-model="submissionItems" :edit="editable" />
         </v-col>
       </v-row>
 
@@ -135,6 +158,26 @@
         :mention-users="mentionUsers"
         :title="$t('components.learningPlan.drawer.task.submission.description.label')"
       />
+
+      <alex-learningplan-task-submissions-status
+        v-if="deliveryStatus"
+        side="top"
+        :class="hasSubmission ? 'mt-8' : 'mt-4'"
+        :submitted="deliveryStatus"
+        :type="type"
+      />
+
+      <!-- Recursos de aprendizagem -->
+      <div class="my-6">
+        <alex-learningplan-task-resources
+          v-model="openResources"
+          :edit="editable"
+          :task-id="taskId"
+          :trail-id="trail?.id"
+          :blocks="blocks"
+          teacher
+        />
+      </div>
 
       <p class="text-h3 mt-6">Avaliação</p>
       <v-row class="mx-0 mt-3 mb-4 gap-3">
@@ -268,18 +311,6 @@
         :learning-goals="taskLearningGoals"
       />
 
-      <!-- Recursos de aprendizagem -->
-      <div class="my-6">
-        <alex-learningplan-task-resources
-          v-model="openResources"
-          :edit="editable"
-          :task-id="taskId"
-          :trail-id="trail?.id"
-          :blocks="blocks"
-          teacher
-        />
-      </div>
-
       <!-- Eventos e atribuições -->
       <alex-custom-tabs v-model="activePage" :tabs="tabs" class="border-bottom-1 border-gray-100" />
       <v-window v-model="activePage">
@@ -349,6 +380,14 @@ interface TaskTeacherDrawerProps {
   restrictions?: string;
   editable?: boolean;
   hasSubmission?: boolean;
+  deliveryStatus?: {
+    toDo: number;
+    doing: number;
+    underReview: number;
+    completed: number;
+  };
+  allowTrailContribution?: boolean;
+  contributionTrailId?: number;
   canChangeFromReview?: boolean;
   sendAfterDeadline?: boolean;
   kanbanButton?: boolean;
@@ -369,6 +408,8 @@ const props = withDefaults(defineProps<TaskTeacherDrawerProps>(), {
   trail: undefined,
   editable: true,
   hasSubmission: false,
+  allowTrailContribution: false,
+  contributionTrailId: undefined,
   canChangeFromReview: false,
   sendAfterDeadline: false,
   kanbanButton: false,
@@ -400,6 +441,13 @@ const taskLearningGoals = computed(() => {
   return goals.value.map((goal) => `${goal?.verb?.text ?? ''} ${goal?.description ?? ''}`.trim()).filter(Boolean);
 });
 const taskId = toRef(props, 'taskId');
+const { items: submissionItems } = useSubmissionItems(taskId);
+const allowTrailContribution = ref(props.allowTrailContribution);
+const contributionTrailId = ref<number | undefined>(props.contributionTrailId);
+const learningPlanStore = useLearningPlanStore();
+const contributionTrailOptions = computed(() =>
+  learningPlanStore.standardTrails.map((trail) => ({ id: trail.id, title: trail.title })),
+);
 const learningPlanId = toRef(props, 'learningPlanId');
 const model = defineModel({ default: false });
 const deleteModal = ref(false);
@@ -536,6 +584,8 @@ watch(model, (value) => {
     description.value = props.description;
     submissionDescription.value = props.submissionDescription;
     hasSubmission.value = props.hasSubmission;
+    allowTrailContribution.value = props.allowTrailContribution;
+    contributionTrailId.value = props.contributionTrailId;
     canChangeFromReview.value = props.canChangeFromReview;
     sendAfterDeadline.value = props.sendAfterDeadline;
     goals.value = props.goals;
@@ -685,6 +735,9 @@ const updateTaskValues = async (
       submission_required: hasSubmission.value,
       learning_goals: goals.value,
       allowed_editor_plugins: restrictions.value,
+      allow_trail_contribution: allowTrailContribution.value,
+      contribution_trail:
+        contributionTrailOptions.value.find((trail) => trail.id === contributionTrailId.value) ?? null,
     } as Partial<TaskSimple>;
     await strapi.update('tasks', taskId, values);
     emit('change-values', { ...valuesEmit, task_members: props.members });
@@ -821,6 +874,19 @@ watch(sendAfterDeadline, async (value) => {
 watch(hasSubmission, async (value) => {
   await updateTaskValues(taskId.value, {
     submission_required: value,
+  });
+});
+watch(allowTrailContribution, async (allow) => {
+  if (allow && !isFirstTimeOpened.value && !contributionTrailId.value && props.trail?.id) {
+    contributionTrailId.value = props.trail.id;
+  }
+  await updateTaskValues(taskId.value, {
+    allow_trail_contribution: allow,
+  });
+});
+watch(contributionTrailId, async (trailId) => {
+  await updateTaskValues(taskId.value, {
+    contribution_trail: trailId ?? null,
   });
 });
 watch(canChangeFromReview, async (value) => {

@@ -70,6 +70,13 @@ const { data: dashboardStats, isLoading: isStatsLoading } = useQuery({
 const { data: userTasks, isLoading: isTasksLoading } = useQuery({
   queryKey: ['dashboard-tasks', user.value?.id],
   queryFn: async (): Promise<RecentTask[]> => {
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+
     const members = await findAll('task-members', {
       filters: {
         $or: [
@@ -77,33 +84,43 @@ const { data: userTasks, isLoading: isTasksLoading } = useQuery({
           { learning_plan_group: { group_members: { student_member: { user: user.value?.id } } } },
         ],
         status: { $ne: 'done' },
+        task: {
+          archived_at: { $null: true },
+          $or: [{ status: { $null: true } }, { status: { $ne: 'finished' } }],
+          learningplan: {
+            archived_at: { $null: true },
+            $or: [{ end_date: { $null: true } }, { end_date: { $gte: today } }],
+          },
+        },
       },
       populate: { task: { populate: ['tags', 'learningplan'] } },
     });
 
-    const deadline = (date?: string | null) => (date ? new Date(date).getTime() : Number.POSITIVE_INFINITY);
-
     return members
-      .map((member: any): RecentTask | null => {
+      .map((member: any): { task: RecentTask; updatedAt: number } | null => {
         const task = member.attributes.task?.data;
         if (!task) return null;
 
         return {
-          id: task.id,
-          title: task.attributes.title,
-          description: tiptapToPlainText(task.attributes.description),
-          status: member.attributes.status || 'to_do',
-          finish_at: task.attributes.finish_at,
-          parent_name: task.attributes.learningplan?.data?.attributes?.title ?? null,
-          tags: (task.attributes.tags?.data || []).map((tag: any) => ({
-            id: tag.id,
-            text: tag.attributes.text,
-          })),
+          task: {
+            id: task.id,
+            title: task.attributes.title,
+            description: tiptapToPlainText(task.attributes.description),
+            status: member.attributes.status || 'to_do',
+            finish_at: task.attributes.finish_at,
+            parent_name: task.attributes.learningplan?.data?.attributes?.title ?? null,
+            tags: (task.attributes.tags?.data || []).map((tag: any) => ({
+              id: tag.id,
+              text: tag.attributes.text,
+            })),
+          },
+          updatedAt: new Date(task.attributes.updatedAt ?? member.attributes.updatedAt ?? 0).getTime(),
         };
       })
-      .filter((task: RecentTask | null): task is RecentTask => !!task)
-      .sort((a: RecentTask, b: RecentTask) => deadline(a.finish_at) - deadline(b.finish_at))
-      .slice(0, 5);
+      .filter((result): result is { task: RecentTask; updatedAt: number } => !!result)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 5)
+      .map(({ task }) => task);
   },
   enabled: computed(() => !!user.value?.id),
 });

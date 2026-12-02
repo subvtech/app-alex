@@ -11,14 +11,36 @@
     <template #header>
       <alex-custom-dialog-header :title="title" @on-close="dialog = false">
         <template #default>
-          <div class="ml-auto">
+          <div class="ml-auto d-flex align-center ga-2">
+            <alex-custom-button
+              v-if="canContributeToTrail"
+              :text="$t('components.learningPlan.drawer.task.submission.trailContribution.button')"
+              prepend-icon="mdi-map-marker-plus-outline"
+              variant="secondary"
+              size="small"
+              @click="openTrailContribution"
+            />
             <alex-learningplan-task-date-chip :date="deadline" :is-published="true" />
           </div>
         </template>
       </alex-custom-dialog-header>
     </template>
+    <alex-learningplan-trails-dialogs-create-contribution
+      v-if="canContributeToTrail"
+      ref="trailContributionDialog"
+      :student-id="learningPlanStore.userLearningMember?.id"
+      :trail-id="contributionTrailId"
+      @created="onTrailContributionCreated"
+    />
     <div class="mx-auto my-6 px-sm-6 px-md-0 w-100 editor tw-max-w-full">
+      <alex-learningplan-task-submission-items-form
+        v-if="hasSubmissionItems"
+        v-model="submissionAnswers"
+        :items="submissionItems"
+        :readonly="isReadOnly"
+      />
       <tip-tap
+        v-else
         v-model="editorContent"
         :doc-name="docName"
         :edit="!isReadOnly"
@@ -95,7 +117,14 @@
       <v-tabs-window v-model="tab" class="w-75">
         <v-tabs-window-item value="content" class="w-100">
           <div class="mx-auto px-sm-6 px-md-0 d-flex justify-center editor tw-max-w-full">
+            <alex-learningplan-task-submission-items-form
+              v-if="hasSubmissionItems"
+              v-model="submissionAnswers"
+              :items="submissionItems"
+              readonly
+            />
             <tip-tap
+              v-else
               v-model="editorContent"
               class=""
               :doc-name="docName"
@@ -246,6 +275,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query';
 import lodash from 'lodash';
+import type { SubmissionAnswers, SubmissionItemsContent } from '~/composables/useSubmissionItems';
 import type { EditorSubmission } from '~/models/simple/taskSubmissionSimples.model';
 import type { Student } from '../drawer/Student.vue';
 interface submissionProps {
@@ -263,6 +293,8 @@ interface submissionProps {
   group?: LearningPlanGroupSimple;
   student?: Student;
   studentClass?: string;
+  allowTrailContribution?: boolean;
+  contributionTrailId?: number;
 }
 
 type criterionType = {
@@ -306,7 +338,20 @@ const props = withDefaults(defineProps<submissionProps>(), {
   group: undefined,
   student: undefined,
   studentClass: '',
+  allowTrailContribution: false,
+  contributionTrailId: undefined,
 });
+
+const learningPlanStore = useLearningPlanStore();
+const trailContributionDialog = ref();
+const canContributeToTrail = computed(
+  () =>
+    props.allowTrailContribution &&
+    !!props.contributionTrailId &&
+    props.memberType === 'student' &&
+    !!learningPlanStore.userLearningMember,
+);
+const openTrailContribution = () => trailContributionDialog.value?.openDialog('create');
 
 type Emits = {
   'update-task-status': [status: TaskMemberStatus];
@@ -323,10 +368,23 @@ let saveInterval;
 const emit = defineEmits<Emits>();
 const { t } = useI18n();
 const { setMessage } = useMessageStore();
+const onTrailContributionCreated = () =>
+  setMessage(t('components.learningPlan.drawer.task.submission.trailContribution.success'), 'success', true);
 const dialog = ref(false);
 const fullscreen = ref(false);
 const prevEditorContent = ref('');
 const editorContent = ref<any | undefined>(undefined);
+const { items: submissionItems } = useSubmissionItems(() => props.taskId);
+const hasSubmissionItems = computed(() => submissionItems.value.length > 0);
+const submissionAnswers = computed<SubmissionAnswers>({
+  get: () => {
+    const content = editorContent.value ?? props.lastSubmission?.submission;
+    return content?.type === 'submission_items' ? content.answers : {};
+  },
+  set: (answers) => {
+    editorContent.value = { type: 'submission_items', content: [], answers } as SubmissionItemsContent;
+  },
+});
 const isLoading = ref(false);
 const { create, update } = useStrapi();
 const { findOne } = useStrapiUtils();
@@ -536,6 +594,16 @@ const finalGrade = computed(() => {
   const grade = totalGrade / totalWeight;
   return grade.toFixed(2);
 });
+
+if (props.memberType === 'professor') {
+  provideSubmissionEvaluationContext({
+    evaluation: taskSubmissionEvaluationData,
+    rubricRows,
+    headers,
+    finalGrade,
+    grade: onCriteriaGrading,
+  });
+}
 
 watch(editorContent, (_, previous) => {
   prevEditorContent.value = previous;

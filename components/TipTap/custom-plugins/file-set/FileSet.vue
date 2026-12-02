@@ -48,58 +48,164 @@
           "
         />
       </v-btn>
-      <div
-        v-for="file in filesArray"
-        :key="file.title"
-        class="fileItem d-flex rounded-lg text-body-2 text-gray-800 width-60 h-62"
-      >
-        <v-img
-          v-if="setFileBackground(file.extension) === 'img'"
-          class="min-w-16 file-border"
-          cover
-          :src="file.url"
-        ></v-img>
+      <template v-for="file in filesArray" :key="file.title">
+        <div v-if="hasPreview(file)" class="file-entry--preview">
+          <audio-player v-if="isAudioFile(file)" :src="resolveFileUrl(file.url)" @error="failedPreviews.push(file.id)">
+            <template #actions>
+              <v-btn
+                :loading="isDownloading.includes(file.id)"
+                variant="text"
+                size="small"
+                icon="mdi-cloud-download-outline"
+                :aria-label="$t('components.learningPlan.link.download')"
+                :title="$t('components.learningPlan.link.download')"
+                @click="downloadFile(file.url, file.title, file.id)"
+              >
+              </v-btn>
+              <v-btn
+                v-if="!readOnly"
+                color="error-0"
+                variant="text"
+                icon="mdi-trash-can-outline"
+                size="small"
+                :aria-label="t('components.editorjs.fileSet.remove')"
+                :title="t('components.editorjs.fileSet.remove')"
+                @click="() => deleteFile(file)"
+              >
+              </v-btn>
+            </template>
+          </audio-player>
+          <div
+            v-else
+            class="file-preview position-relative rounded-lg"
+            :class="{
+              'file-preview--pending': getPreviewType(file.extension) === 'video' && !checkedVideos.includes(file.id),
+            }"
+          >
+            <img
+              v-if="getPreviewType(file.extension) === 'image'"
+              class="file-preview__image cursor-zoom-in"
+              :src="resolveFileUrl(file.url)"
+              :alt="file.title"
+              loading="lazy"
+              @click="openImageViewer(file)"
+              @error="failedPreviews.push(file.id)"
+            />
+            <template v-else>
+              <video
+                v-if="!checkedVideos.includes(file.id)"
+                class="d-none"
+                :src="resolveFileUrl(file.url)"
+                preload="metadata"
+                muted
+                @loadedmetadata="checkVideoTrack($event, file.id)"
+                @error="failedPreviews.push(file.id)"
+              ></video>
+              <video-player v-else class="videoFile" :options="videoPlayerOptions(file)" custom-classes="video-fluid" />
+            </template>
+            <div class="file-preview__actions d-flex ga-1 rounded-lg pa-1">
+              <v-btn
+                :loading="isDownloading.includes(file.id)"
+                variant="text"
+                size="small"
+                icon="mdi-cloud-download-outline"
+                :aria-label="$t('components.learningPlan.link.download')"
+                :title="$t('components.learningPlan.link.download')"
+                @click="downloadFile(file.url, file.title, file.id)"
+              >
+              </v-btn>
+              <v-btn
+                v-if="!readOnly"
+                color="error-0"
+                variant="text"
+                icon="mdi-trash-can-outline"
+                size="small"
+                :aria-label="t('components.editorjs.fileSet.remove')"
+                :title="t('components.editorjs.fileSet.remove')"
+                @click="() => deleteFile(file)"
+              >
+              </v-btn>
+            </div>
+          </div>
+        </div>
         <div
           v-else
-          class="min-w-16 file-border d-flex justify-center align-center"
-          :class="`bg-${setFileBackground(file.extension)}`"
+          class="fileItem d-flex rounded-lg text-body-2 text-gray-800 width-60 h-62"
+          :class="{ 'fileItem--clickable': canOpenInModal(file) }"
+          :role="canOpenInModal(file) ? 'button' : undefined"
+          :tabindex="canOpenInModal(file) ? 0 : undefined"
+          :title="canOpenInModal(file) ? t('components.editorjs.fileSet.open') : undefined"
+          @click="openPreview(file)"
+          @keydown.enter="openPreview(file)"
         >
-          <span class="text-body-2 text-uppercase">{{ file.extension }}</span>
-        </div>
-        <div class="file-content d-flex ga-3 pa-3">
-          <div class="file-text d-flex flex-column min-w-0">
-            <span class="text-body-2 text-gray-900 ellipsis lines-1">{{ file.title }}</span>
-            <span class="text-body-5 text-gray-500">{{ formatFileSize(file.size) }}</span>
+          <v-img
+            v-if="setFileBackground(file.extension) === 'img'"
+            class="min-w-16 file-border"
+            cover
+            :src="file.url"
+          ></v-img>
+          <div
+            v-else
+            class="min-w-16 file-border d-flex justify-center align-center"
+            :class="`bg-${setFileBackground(file.extension)}`"
+          >
+            <span class="text-body-2 text-uppercase">{{ file.extension }}</span>
           </div>
-          <div class="file-actions d-flex justify-center align-center">
-            <v-btn
-              :loading="isDownloading.includes(file.id)"
-              variant="text"
-              size="small"
-              icon="mdi-cloud-download-outline"
-              :aria-label="$t('components.learningPlan.link.download')"
-              :title="$t('components.learningPlan.link.download')"
-              @click="downloadFile(file.url, file.title, file.id)"
-            >
-            </v-btn>
-            <v-btn
-              v-if="!readOnly"
-              color="error-0"
-              variant="text"
-              icon="mdi-trash-can-outline"
-              size="small"
-              @click="() => deleteFile(file)"
-            >
-            </v-btn>
+          <div class="file-content d-flex ga-3 pa-3">
+            <div class="file-text d-flex flex-column min-w-0">
+              <span class="text-body-2 text-gray-900 ellipsis lines-1">{{ file.title }}</span>
+              <span class="text-body-5 text-gray-500">{{ formatFileSize(file.size) }}</span>
+            </div>
+            <div class="file-actions d-flex justify-center align-center" @click.stop @keydown.enter.stop>
+              <v-btn
+                :loading="isDownloading.includes(file.id)"
+                variant="text"
+                size="small"
+                icon="mdi-cloud-download-outline"
+                :aria-label="$t('components.learningPlan.link.download')"
+                :title="$t('components.learningPlan.link.download')"
+                @click="downloadFile(file.url, file.title, file.id)"
+              >
+              </v-btn>
+              <v-btn
+                v-if="!readOnly"
+                color="error-0"
+                variant="text"
+                icon="mdi-trash-can-outline"
+                size="small"
+                @click="() => deleteFile(file)"
+              >
+              </v-btn>
+            </div>
           </div>
         </div>
-      </div>
+      </template>
     </div>
+    <alex-custom-dialog
+      v-model="previewDialog"
+      :title="previewFile?.title"
+      :max-width="submissionEvaluation ? 1600 : 1080"
+      body-classes="pa-0 bg-white"
+      maximizable
+      no-footer
+    >
+      <div v-if="previewFile" class="d-flex ga-4" :class="{ 'pa-4': submissionEvaluation }">
+        <iframe class="file-modal__pdf" :src="resolveFileUrl(previewFile.url)" :title="previewFile.title"></iframe>
+        <alex-learningplan-task-submission-evaluation-panel
+          v-if="submissionEvaluation?.evaluation.value"
+          class="file-modal__evaluation"
+          :context="submissionEvaluation"
+        />
+      </div>
+    </alex-custom-dialog>
+    <alex-media-image-viewer v-model="imageViewer" :src="imageViewerFile?.src" :alt="imageViewerFile?.title" />
   </node-view-wrapper>
 </template>
 
 <script setup lang="ts">
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/vue-3';
+import VideoPlayer from '../VideoJS.vue';
+import AudioPlayer from './AudioPlayer.vue';
 const { setMessage } = useMessageStore();
 const { t } = useI18n();
 const config = useRuntimeConfig();
@@ -130,6 +236,7 @@ const props = defineProps({
 });
 
 const readOnly = computed(() => props.extension.options.readOnly());
+const submissionEvaluation = props.extension.options.submissionEvaluation();
 
 const filesArray = ref<FileType[]>(
   Array.isArray(props.node.attrs.files) ? [...(props.node.attrs.files as FileType[])] : [],
@@ -210,15 +317,102 @@ const setFileBackground = (extension: string) => {
   return fileBackground[extension.toLocaleLowerCase()] || 'gray-blue';
 };
 
+type PreviewType = 'pdf' | 'image' | 'video' | 'audio';
+
+const previewTypes: { [key: string]: PreviewType } = {
+  pdf: 'pdf',
+  jpg: 'image',
+  jpeg: 'image',
+  png: 'image',
+  gif: 'image',
+  bmp: 'image',
+  svg: 'image',
+  webp: 'image',
+  mp4: 'video',
+  webm: 'video',
+  ogv: 'video',
+  mov: 'video',
+  mp3: 'audio',
+  wav: 'audio',
+  ogg: 'audio',
+  oga: 'audio',
+  aac: 'audio',
+  m4a: 'audio',
+  flac: 'audio',
+};
+
+const getPreviewType = (extension: string): PreviewType | undefined => {
+  return previewTypes[extension?.toLocaleLowerCase()];
+};
+
+const failedPreviews = ref<string[]>([]);
+const checkedVideos = ref<string[]>([]);
+const audioOnlyVideos = ref<string[]>([]);
+
+const canOpenInModal = (file: FileType) => getPreviewType(file.extension) === 'pdf';
+
+const hasPreview = (file: FileType) =>
+  !!getPreviewType(file.extension) && !canOpenInModal(file) && !failedPreviews.value.includes(file.id);
+
+const isAudioFile = (file: FileType) =>
+  getPreviewType(file.extension) === 'audio' || audioOnlyVideos.value.includes(file.id);
+
+const checkVideoTrack = (event: Event, id: string) => {
+  const video = event.target as HTMLVideoElement;
+  if (!video.videoWidth && !video.videoHeight) {
+    audioOnlyVideos.value.push(id);
+  }
+  checkedVideos.value.push(id);
+};
+
+const previewDialog = ref(false);
+const previewFile = ref<FileType | null>(null);
+
+const openPreview = (file: FileType) => {
+  if (!canOpenInModal(file)) return;
+  previewFile.value = file;
+  previewDialog.value = true;
+};
+
+const imageViewer = ref(false);
+const imageViewerFile = ref<{ src: string; title: string } | null>(null);
+
+const openImageViewer = (file: FileType) => {
+  imageViewerFile.value = { src: resolveFileUrl(file.url), title: file.title };
+  imageViewer.value = true;
+};
+
+const videoMimeTypes: { [key: string]: string } = {
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+};
+
+const videoPlayerOptions = (file: FileType) => ({
+  controls: true,
+  fluid: true,
+  playbackRates: [0.5, 1, 1.5, 2],
+  sources: [
+    {
+      src: resolveFileUrl(file.url),
+      type: videoMimeTypes[file.extension?.toLocaleLowerCase()] || 'video/mp4',
+    },
+  ],
+});
+
+const resolveFileUrl = (url: string) => {
+  if (url.startsWith('/')) {
+    return new URL(url, config.public.strapiUrl).toString();
+  }
+  if (!url.startsWith('http')) {
+    return `https://${url}`;
+  }
+  return url;
+};
+
 const downloadFile = async (url: string, title: string, id: string) => {
   isDownloading.value.push(id);
   try {
-    let downloadUrl = url;
-    if (url.startsWith('/')) {
-      downloadUrl = new URL(url, config.public.strapiUrl).toString();
-    } else if (!url.startsWith('http')) {
-      downloadUrl = `https://${url}`;
-    }
+    const downloadUrl = resolveFileUrl(url);
     const response = await fetch(downloadUrl);
     if (!response.ok) {
       throw new Error(`File download failed with status ${response.status}`);
@@ -309,6 +503,10 @@ const deleteFile = (file: FileType) => {
   }
 }
 
+.fileItem--clickable {
+  cursor: pointer;
+}
+
 .file-border {
   border-radius: 7px 0 0 7px;
 }
@@ -330,6 +528,50 @@ const deleteFile = (file: FileType) => {
 .file-actions {
   flex-shrink: 0;
   column-gap: 4px;
+}
+
+.file-entry--preview {
+  flex-basis: 100%;
+}
+
+.file-preview {
+  border: 1px solid var(--Cinza-Cinza-100, #ebedef);
+  overflow: hidden;
+}
+
+.file-preview--pending {
+  height: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.file-preview__actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.file-modal__pdf {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: min(80vh, 900px);
+  border: 0;
+}
+
+.file-modal__evaluation {
+  max-height: min(80vh, 900px);
+}
+
+.file-preview__image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  object-fit: contain;
 }
 
 .drop-area {
