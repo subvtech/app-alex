@@ -63,6 +63,7 @@
   "whoAreGroupMembers": "Quem serão os participantes do grupo?",
   "selectGroupMembers": "Selecione os participantes para o grupo",
   "generateRandomGroups": "Gerar grupos aleatórios",
+  "assignExistingGroupTasks": "Atribuir Grupo(s) a tarefas anteriores",
   "studentsToUse": "Quantidade de alunos da turma a ser usada na geração dos grupos",
   "studentsToUsePlaceholder": "Quantidade de alunos sem grupo",
   "studentsToUseHint": "Se deixar vazio, serão usados todos os alunos da turma que ainda não estão em um grupo.",

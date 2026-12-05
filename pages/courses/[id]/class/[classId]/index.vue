@@ -189,12 +189,20 @@
               <alex-custom-chip status="primary" size="small" :text="$t('pages.classes.responsible')" />
             </template>
           </alex-custom-list-item-user>
-          <template v-if="!editing && userIsCourseFacilitator">
+          <div v-if="!editing" class="group-creation-options">
             <alex-inputs-checkbox
+              v-if="userIsCourseFacilitator"
               v-model:model-value="generateRandomGroups"
               :label="$t('pages.classes.generateRandomGroups')"
-              class="random-groups-checkbox ml-n2 mb-2"
+              class="random-groups-checkbox"
             />
+            <alex-inputs-checkbox
+              v-model:model-value="assignExistingGroupTasks"
+              :label="$t('pages.classes.assignExistingGroupTasks')"
+              class="assign-existing-group-tasks-checkbox"
+            />
+          </div>
+          <template v-if="!editing && userIsCourseFacilitator">
             <template v-if="generateRandomGroups">
               <div class="random-groups-fields">
                 <alex-inputs-text-field
@@ -324,6 +332,7 @@ const removingGroupId = ref(0);
 //
 const groupTitle = ref('');
 const generateRandomGroups = ref(false);
+const assignExistingGroupTasks = ref(false);
 const studentsToUse = ref('');
 const peoplePerGroup = ref('');
 const invalidStudentsToUse = ref(false);
@@ -518,6 +527,7 @@ async function onCreateGroup() {
       learningplan: learningPlanId.value,
       learning_class: classStore.currentClass?.id || 0,
       group_members: members,
+      assign_existing_group_tasks: assignExistingGroupTasks.value,
     };
 
     await strapi.create('learnin-plan-groups', data);
@@ -567,6 +577,7 @@ async function onCreateRandomGroups() {
           learningplan: learningPlanId.value,
           learning_class: classStore.currentClass?.id || 0,
           group_members: groupMembers,
+          assign_existing_group_tasks: assignExistingGroupTasks.value,
         });
         createdCount++;
       }
@@ -856,6 +867,7 @@ watch(dialogGroup, (value) => {
   if (!value) {
     groupTitle.value = '';
     generateRandomGroups.value = false;
+    assignExistingGroupTasks.value = false;
     studentsToUse.value = '';
     peoplePerGroup.value = '';
     invalidStudentsToUse.value = false;
@@ -882,6 +894,22 @@ watch(generateRandomGroups, (enabled) => {
 .random-groups-checkbox :deep(.text-container.no-hint) {
   margin-bottom: 19px !important;
   margin-left: 3px;
+}
+
+.group-creation-options {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  column-gap: 16px;
+  row-gap: 8px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 640px) {
+  .group-creation-options {
+    flex-wrap: wrap;
+  }
 }
 
 .random-groups-fields {
