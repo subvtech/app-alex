@@ -24,6 +24,10 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: true },
   app: {
+    head: {
+      link: [{ rel: 'manifest', href: '/manifest.webmanifest' }],
+      meta: [{ name: 'theme-color', content: '#001529' }],
+    },
     pageTransition: {
       name: 'page',
       mode: 'out-in',
@@ -70,7 +74,35 @@ export default defineNuxtConfig({
     '@nuxtjs/tailwindcss',
     '@pinia/nuxt',
     'shadcn-nuxt',
+    '@vite-pwa/nuxt',
   ],
+  pwa: {
+    registerType: 'autoUpdate',
+    manifest: {
+      name: 'Projeto Alex',
+      short_name: 'Alex',
+      description: 'Plataforma Projeto Alex',
+      lang: 'pt-BR',
+      theme_color: '#001529',
+      background_color: '#001529',
+      display: 'standalone',
+      scope: '/',
+      start_url: '/',
+      icons: [
+        {
+          src: '/pwa-192x192.png',
+          sizes: '192x192',
+          type: 'image/png',
+        },
+        {
+          src: '/pwa-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any maskable',
+        },
+      ],
+    },
+  },
   testUtils: {},
   pinia: {
     storesDirs: ['./stores/**'],
