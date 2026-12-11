@@ -9,7 +9,7 @@
         v-model="model"
         :mention-users="mentionUsers"
         :edit="edit"
-        :allowed-blocks="['text', 'image']"
+        :allowed-blocks="['text', 'image', 'document']"
         :collaboration="false"
         :fixed-menu="edit"
       />

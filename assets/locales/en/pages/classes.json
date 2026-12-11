@@ -63,6 +63,7 @@
   "whoAreGroupMembers": "Who will be the group members?",
   "selectGroupMembers": "Select participants for the group",
   "generateRandomGroups": "Generate random groups",
+  "assignExistingGroupTasks": "Assign group(s) to previous tasks",
   "studentsToUse": "Number of class students to use when generating groups",
   "studentsToUsePlaceholder": "Number of ungrouped students",
   "studentsToUseHint": "If left blank, all students in the class who are not already in a group will be used.",
