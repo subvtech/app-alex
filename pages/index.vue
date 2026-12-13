@@ -85,12 +85,18 @@ const { data: userTasks, isLoading: isTasksLoading } = useQuery({
         ],
         status: { $ne: 'done' },
         task: {
-          archived_at: { $null: true },
-          $or: [{ status: { $null: true } }, { status: { $ne: 'finished' } }],
-          learningplan: {
-            archived_at: { $null: true },
-            $or: [{ end_date: { $null: true } }, { end_date: { $gte: today } }],
-          },
+          $and: [
+            { archived_at: { $null: true } },
+            { $or: [{ status: { $null: true } }, { status: { $ne: 'finished' } }] },
+            {
+              learningplan: {
+                $and: [
+                  { archived_at: { $null: true } },
+                  { $or: [{ end_date: { $null: true } }, { end_date: { $gte: today } }] },
+                ],
+              },
+            },
+          ],
         },
       },
       populate: { task: { populate: ['tags', 'learningplan'] } },
