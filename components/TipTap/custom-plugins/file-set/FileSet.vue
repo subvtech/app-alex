@@ -190,7 +190,24 @@
       no-footer
     >
       <div v-if="previewFile" class="d-flex ga-4" :class="{ 'pa-4': submissionEvaluation }">
-        <iframe class="file-modal__pdf" :src="resolveFileUrl(previewFile.url)" :title="previewFile.title"></iframe>
+        <template v-if="getPreviewType(previewFile.extension) === 'html'">
+          <div v-if="htmlLoading" class="file-modal__frame d-flex align-center justify-center">
+            <v-progress-circular indeterminate color="accent" />
+          </div>
+          <iframe
+            v-else
+            class="file-modal__frame"
+            :srcdoc="htmlContent"
+            :title="previewFile.title"
+            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"
+          ></iframe>
+        </template>
+        <iframe
+          v-else
+          class="file-modal__frame"
+          :src="resolveFileUrl(previewFile.url)"
+          :title="previewFile.title"
+        ></iframe>
         <alex-learningplan-task-submission-evaluation-panel
           v-if="submissionEvaluation?.evaluation.value"
           class="file-modal__evaluation"
@@ -303,6 +320,7 @@ const fileBackground: { [key: string]: string } = {
   exe: 'black',
   app: 'black',
   html: 'deep-orange',
+  htm: 'deep-orange',
   css: 'light-blue-lighten-3',
   js: 'amber-lighten-1',
   py: 'blue-lighten-1',
@@ -317,10 +335,12 @@ const setFileBackground = (extension: string) => {
   return fileBackground[extension.toLocaleLowerCase()] || 'gray-blue';
 };
 
-type PreviewType = 'pdf' | 'image' | 'video' | 'audio';
+type PreviewType = 'pdf' | 'html' | 'image' | 'video' | 'audio';
 
 const previewTypes: { [key: string]: PreviewType } = {
   pdf: 'pdf',
+  html: 'html',
+  htm: 'html',
   jpg: 'image',
   jpeg: 'image',
   png: 'image',
@@ -349,7 +369,12 @@ const failedPreviews = ref<string[]>([]);
 const checkedVideos = ref<string[]>([]);
 const audioOnlyVideos = ref<string[]>([]);
 
-const canOpenInModal = (file: FileType) => getPreviewType(file.extension) === 'pdf';
+const modalPreviewTypes: PreviewType[] = ['pdf', 'html'];
+
+const canOpenInModal = (file: FileType) => {
+  const previewType = getPreviewType(file.extension);
+  return !!previewType && modalPreviewTypes.includes(previewType);
+};
 
 const hasPreview = (file: FileType) =>
   !!getPreviewType(file.extension) && !canOpenInModal(file) && !failedPreviews.value.includes(file.id);
@@ -368,10 +393,52 @@ const checkVideoTrack = (event: Event, id: string) => {
 const previewDialog = ref(false);
 const previewFile = ref<FileType | null>(null);
 
+const htmlContent = ref('');
+const htmlLoading = ref(false);
+
+const htmlAnchorScript = `<script>
+document.addEventListener('click', function (event) {
+  var link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+  if (!link) return;
+  event.preventDefault();
+  var id = decodeURIComponent(link.getAttribute('href').slice(1));
+  if (!id) return window.scrollTo({ top: 0, behavior: 'smooth' });
+  var target = document.getElementById(id) || document.getElementsByName(id)[0];
+  if (target) target.scrollIntoView({ behavior: 'smooth' });
+});
+</${'script'}>`;
+
+const loadHtmlContent = async (file: FileType) => {
+  htmlContent.value = '';
+  htmlLoading.value = true;
+  try {
+    const response = await fetch(resolveFileUrl(file.url));
+    if (!response.ok) {
+      throw new Error(`File preview failed with status ${response.status}`);
+    }
+    const content = await response.text();
+    if (previewFile.value?.id === file.id) {
+      htmlContent.value = `${content}${htmlAnchorScript}`;
+    }
+  } catch {
+    if (previewFile.value?.id === file.id) {
+      previewDialog.value = false;
+      setMessage(t('components.editorjs.fileSet.error.preview'), 'error', true);
+    }
+  } finally {
+    if (previewFile.value?.id === file.id) {
+      htmlLoading.value = false;
+    }
+  }
+};
+
 const openPreview = (file: FileType) => {
   if (!canOpenInModal(file)) return;
   previewFile.value = file;
   previewDialog.value = true;
+  if (getPreviewType(file.extension) === 'html') {
+    loadHtmlContent(file);
+  }
 };
 
 const imageViewer = ref(false);
@@ -554,7 +621,7 @@ const deleteFile = (file: FileType) => {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
-.file-modal__pdf {
+.file-modal__frame {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
