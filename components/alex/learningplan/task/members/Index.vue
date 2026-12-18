@@ -348,6 +348,7 @@ const checkHasFilledDates = () => {
 };
 const getMembers = (taskId: number) => {
   const searchQuery = search.value.trim();
+  const searchFilters = buildSearchFilters(searchQuery);
   return strapiUtils.find<TaskMember>('task-members', {
     populate: {
       task_submissions: {
@@ -367,7 +368,16 @@ const getMembers = (taskId: number) => {
     },
     filters: {
       task: taskId,
-      ...(buildSearchFilters(searchQuery) || {}),
+      $and: [
+        {
+          $or: [
+            { learning_plan_member: { id: { $notNull: true } } },
+            { learning_plan_group: { id: { $notNull: true } } },
+            { user: { id: { $notNull: true } } },
+          ],
+        },
+        ...(searchFilters ? [searchFilters] : []),
+      ],
     },
     pagination: {
       page: page.value,

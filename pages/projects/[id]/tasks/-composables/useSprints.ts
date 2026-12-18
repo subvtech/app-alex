@@ -11,6 +11,60 @@ export type SprintsResponse = {
   sprints: Sprint[];
 };
 
+export const getOrderedSprints = <T extends { start_at: string; end_at: string; order: number }>(sprints: T[]) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const parseSprintDate = (value: string, endOfDay = false) => {
+    const date = value.slice(0, 10);
+    return new Date(`${date}T${endOfDay ? '23:59:59' : '00:00:00'}`);
+  };
+
+  const getSprintPeriod = (sprint: T) => {
+    const start = parseSprintDate(sprint.start_at);
+    const end = parseSprintDate(sprint.end_at, true);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return { type: 'invalid' as const, start, end };
+    }
+
+    if (today >= start && today <= end) {
+      return { type: 'current' as const, start, end };
+    }
+
+    if (start > today) {
+      return { type: 'future' as const, start, end };
+    }
+
+    return { type: 'past' as const, start, end };
+  };
+
+  return [...sprints].sort((a, b) => {
+    const aPeriod = getSprintPeriod(a);
+    const bPeriod = getSprintPeriod(b);
+    const periodOrder = {
+      current: 0,
+      future: 1,
+      past: 2,
+      invalid: 3,
+    };
+
+    if (periodOrder[aPeriod.type] !== periodOrder[bPeriod.type]) {
+      return periodOrder[aPeriod.type] - periodOrder[bPeriod.type];
+    }
+
+    if (aPeriod.type === 'future' && bPeriod.type === 'future') {
+      return aPeriod.start.getTime() - bPeriod.start.getTime() || a.order - b.order;
+    }
+
+    if (aPeriod.type === 'past' && bPeriod.type === 'past') {
+      return bPeriod.end.getTime() - aPeriod.end.getTime() || a.order - b.order;
+    }
+
+    return a.order - b.order;
+  });
+};
+
 // Runtime shims for Vite ESM compatibility
 export const Sprint = {} as any;
 export const SprintsResponse = {} as any;

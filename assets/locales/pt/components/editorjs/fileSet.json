@@ -1,6 +1,7 @@
 {
   "addFile": "Adicionar Arquivo",
   "remove": "Remover arquivo",
+  "open": "Abrir arquivo",
   "audio": {
     "play": "Reproduzir áudio",
     "pause": "Pausar áudio",
@@ -11,6 +12,7 @@
     "download": "Ocorreu um erro ao baixar o arquivo, tente novamente",
     "maxFileSize": "o Arquivo {filename} é muito grande, o tamanho máximo permitido é {maxFilesize}",
     "addFile": "Ocorreu um erro ao adicionar o(s) arquivo(s), tente novamente",
-    "removeFile": "Ocorreu um erro ao deletar o arquivo, tente novamente"
+    "removeFile": "Ocorreu um erro ao deletar o arquivo, tente novamente",
+    "preview": "Não foi possível abrir o arquivo, tente baixá-lo"
   }
 }

@@ -43,8 +43,11 @@
       :tags="selectedTask.task.tags"
       :title="selectedTask.task.title"
       :trail="selectedTask.task.trail"
+      :allow-trail-contribution="selectedTask.task.allow_trail_contribution"
+      :contribution-trail-id="selectedTask.task.contribution_trail?.id"
       :group="selectedTask.group"
       :status="selectedTask.status"
+      :can-change-from-review="selectedTask.task.can_change_from_review"
       :blocks="selectedTask.task.blocks"
       :type="selectedTask.task.type || undefined"
       :start-date="selectedTask.task.start_at || undefined"
@@ -60,7 +63,7 @@
             }
           : undefined
       "
-      @update-status="(newIndex, value, newStatus) => handleUpdateStatus(newIndex, value, newStatus, true)"
+      @update-status="(newIndex, value, newStatus) => handleUpdateStatus(newIndex, value, newStatus)"
       @update-submission="execute()"
     />
   </div>
@@ -92,7 +95,7 @@ const getStudentTasks = (learningplanId: number, memberId: number) =>
   strapiUtils.find<TaskMember>('task-members', {
     populate: {
       task: {
-        populate: ['tags', 'blocks', 'trail'],
+        populate: ['tags', 'blocks', 'trail', 'contribution_trail'],
       },
       task_events: {
         populate: {
@@ -209,20 +212,7 @@ const handleUpdateStatus = async (newIndex: number, item: TaskStudent, newStatus
         throw new Error('missingSubmission');
       }
       if (newStatus === 'in_review' && lastSubmission) {
-        const lastSubRes = await strapi.findOne('task-submissions', {
-          fields: ['submission'],
-          filters: {
-            id: lastSubmission.id,
-          },
-        });
-
-        // Valor atualizado da ultima submissão, caso tenha sido alterado
-        const lastSubVal = lastSubRes.data && lastSubRes.data[0].attributes.submission;
-
-        await strapi.update('task-submissions', lastSubmission.id, {
-          submission: lastSubVal ? lastSubVal.submission : lastSubmission.submission,
-          submitted_at: time.toISOString(),
-        });
+        await submitTaskSubmission(lastSubmission, time.toISOString());
       }
       if (newStatus === 'in_progress' && item.status !== 'to_do') {
         await strapi.create('task-submissions', {

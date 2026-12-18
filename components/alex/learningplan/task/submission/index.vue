@@ -41,6 +41,8 @@
     :group="group"
     :student="student"
     :studentClass="class"
+    :allow-trail-contribution="allowTrailContribution"
+    :contribution-trail-id="contributionTrailId"
     @update-task-status="(status) => $emit('update-task-status', status)"
     @update-submission="() => $emit('update-submission')"
   />
@@ -86,6 +88,8 @@ interface Submission {
   group?: LearningPlanGroupSimple;
   student?: Student;
   class?: string;
+  allowTrailContribution?: boolean;
+  contributionTrailId?: number;
 }
 interface StudentSubimission {
   status: 'not_started' | 'started' | 'in_review' | 'reviewed' | 'denied';
@@ -111,6 +115,8 @@ const props = withDefaults(defineProps<SubimissionProps>(), {
   group: undefined,
   student: undefined,
   class: undefined,
+  allowTrailContribution: false,
+  contributionTrailId: undefined,
 });
 type Emits = {
   'update-task-status': [status: TaskMemberStatus];
@@ -121,7 +127,10 @@ const user = useStrapiUser();
 const taskId = toRef(props, 'taskId');
 const learningPlanId = toRef(props, 'learningPlanId');
 const submission = toRef(props, 'content');
-const submissionId = computed(() => submission.value?.id);
+const submissionId = computed(() => {
+  const rawId = submission.value?.id ?? (submission.value as unknown as { data?: { id?: unknown } })?.data?.id;
+  return parseValidStrapiId(rawId, 'task/submission/index.submissionId') ?? undefined;
+});
 
 const openConfirmDialog = ref(false);
 const openSubmissionEvaluationDialog = ref(false);

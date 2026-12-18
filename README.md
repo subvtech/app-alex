@@ -69,6 +69,21 @@ TIPTAP_APP_ID=sua_chave
 TIPTAP_KEY=sua_chave
 ```
 
+## PWA
+
+A aplicação web inclui manifesto e service worker para permitir instalação em navegadores compatíveis. Para
+gerar os arquivos de produção, execute `yarn generate` e publique o conteúdo gerado com HTTPS. A hospedagem
+deve encaminhar as rotas da SPA para `index.html`.
+
+O service worker armazena os recursos estáticos da aplicação; chamadas ao Strapi e outros serviços
+continuam dependendo de conexão. Não armazene respostas autenticadas ou dados privados no cache. Teste
+instalação, atualizações e navegação offline no Chrome DevTools após publicar.
+
+Os ícones PWA ficam em `public/pwa-icon.svg`, `public/pwa-192x192.png` e
+`public/pwa-512x512.png`. Atualize os PNGs se alterar o SVG. Antes de publicar, confirme que a identidade
+visual está aprovada. Para criar uma TWA Android, a PWA deve estar publicada em HTTPS e o domínio deve
+ser validado com `/.well-known/assetlinks.json` e o certificado de assinatura Android.
+
 ## Fluxo de Pull request
 
 ### Cenário: Desenvolvimento da task

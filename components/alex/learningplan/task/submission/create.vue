@@ -11,14 +11,36 @@
     <template #header>
       <alex-custom-dialog-header :title="title" @on-close="dialog = false">
         <template #default>
-          <div class="ml-auto">
+          <div class="ml-auto d-flex align-center ga-2">
+            <alex-custom-button
+              v-if="canContributeToTrail"
+              :text="$t('components.learningPlan.drawer.task.submission.trailContribution.button')"
+              prepend-icon="mdi-map-marker-plus-outline"
+              variant="secondary"
+              size="small"
+              @click="openTrailContribution"
+            />
             <alex-learningplan-task-date-chip :date="deadline" :is-published="true" />
           </div>
         </template>
       </alex-custom-dialog-header>
     </template>
+    <alex-learningplan-trails-dialogs-create-contribution
+      v-if="canContributeToTrail"
+      ref="trailContributionDialog"
+      :student-id="learningPlanStore.userLearningMember?.id"
+      :trail-id="contributionTrailId"
+      @created="onTrailContributionCreated"
+    />
     <div class="mx-auto my-6 px-sm-6 px-md-0 w-100 editor tw-max-w-full">
+      <alex-learningplan-task-submission-items-form
+        v-if="hasSubmissionItems"
+        v-model="submissionAnswers"
+        :items="submissionItems"
+        :readonly="isReadOnly"
+      />
       <tip-tap
+        v-else
         v-model="editorContent"
         :doc-name="docName"
         :edit="!isReadOnly"
@@ -95,7 +117,14 @@
       <v-tabs-window v-model="tab" class="w-75">
         <v-tabs-window-item value="content" class="w-100">
           <div class="mx-auto px-sm-6 px-md-0 d-flex justify-center editor tw-max-w-full">
+            <alex-learningplan-task-submission-items-form
+              v-if="hasSubmissionItems"
+              v-model="submissionAnswers"
+              :items="submissionItems"
+              readonly
+            />
             <tip-tap
+              v-else
               v-model="editorContent"
               class=""
               :doc-name="docName"
@@ -246,6 +275,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query';
 import lodash from 'lodash';
+import type { SubmissionAnswers, SubmissionItemsContent } from '~/composables/useSubmissionItems';
 import type { EditorSubmission } from '~/models/simple/taskSubmissionSimples.model';
 import type { Student } from '../drawer/Student.vue';
 interface submissionProps {
@@ -263,6 +293,8 @@ interface submissionProps {
   group?: LearningPlanGroupSimple;
   student?: Student;
   studentClass?: string;
+  allowTrailContribution?: boolean;
+  contributionTrailId?: number;
 }
 
 type criterionType = {
@@ -306,7 +338,20 @@ const props = withDefaults(defineProps<submissionProps>(), {
   group: undefined,
   student: undefined,
   studentClass: '',
+  allowTrailContribution: false,
+  contributionTrailId: undefined,
 });
+
+const learningPlanStore = useLearningPlanStore();
+const trailContributionDialog = ref();
+const canContributeToTrail = computed(
+  () =>
+    props.allowTrailContribution &&
+    !!props.contributionTrailId &&
+    props.memberType === 'student' &&
+    !!learningPlanStore.userLearningMember,
+);
+const openTrailContribution = () => trailContributionDialog.value?.openDialog('create');
 
 type Emits = {
   'update-task-status': [status: TaskMemberStatus];
@@ -323,19 +368,41 @@ let saveInterval;
 const emit = defineEmits<Emits>();
 const { t } = useI18n();
 const { setMessage } = useMessageStore();
+const onTrailContributionCreated = () =>
+  setMessage(t('components.learningPlan.drawer.task.submission.trailContribution.success'), 'success', true);
 const dialog = ref(false);
 const fullscreen = ref(false);
 const prevEditorContent = ref('');
 const editorContent = ref<any | undefined>(undefined);
+const { items: submissionItems } = useSubmissionItems(() => props.taskId);
+const hasSubmissionItems = computed(() => submissionItems.value.length > 0);
+const submissionAnswers = computed<SubmissionAnswers>({
+  get: () => {
+    const content = editorContent.value ?? props.lastSubmission?.submission;
+    return content?.type === 'submission_items' ? content.answers : {};
+  },
+  set: (answers) => {
+    editorContent.value = { type: 'submission_items', content: [], answers } as SubmissionItemsContent;
+  },
+});
 const isLoading = ref(false);
-const { create, update, findOne } = useStrapi();
+const { create, update } = useStrapi();
+const { findOne } = useStrapiUtils();
 const currentData = ref<EditorSubmission>();
 const taskMemberId = toRef(props, 'taskMemberId');
 const hasEditorChanges = ref(false);
 const lastSaveDate = ref<Date | null>(null);
 const saveCountDown = ref<number>(saveTime);
-const submissionId = ref<number>(props.lastSubmission?.id || 0);
+const submissionId = ref<number>(parseValidStrapiId(props.lastSubmission?.id, 'task/submission/create.init') ?? 0);
+const isSubmitted = ref(false);
 const tab = ref(null);
+
+watch(
+  () => props.lastSubmission?.id,
+  (newId) => {
+    submissionId.value = parseValidStrapiId(newId, 'task/submission/create.lastSubmission') ?? 0;
+  },
+);
 
 const user = useStrapiUser();
 const taskId = toRef(props, 'taskId');
@@ -377,7 +444,7 @@ const onAssociateSubmissionEvaluationGroup = async ({ groupId, evaluationCriteri
 };
 
 const isReadOnly = computed(() => {
-  return props.readOnly || taskSubmissionEvaluationData.value?.evaluated_at;
+  return props.readOnly || isSubmitted.value || taskSubmissionEvaluationData.value?.evaluated_at;
 });
 
 const rubricGradeLevels = computed(() => {
@@ -528,6 +595,16 @@ const finalGrade = computed(() => {
   return grade.toFixed(2);
 });
 
+if (props.memberType === 'professor') {
+  provideSubmissionEvaluationContext({
+    evaluation: taskSubmissionEvaluationData,
+    rubricRows,
+    headers,
+    finalGrade,
+    grade: onCriteriaGrading,
+  });
+}
+
 watch(editorContent, (_, previous) => {
   prevEditorContent.value = previous;
 });
@@ -544,23 +621,24 @@ const saveSubmissionLoop = async () => {
 };
 
 const checkDataChanges = async () => {
-  const taskSubmission = await findOne('task-submissions', {
-    filters: {
-      id: submissionId.value || 0,
-    },
-  });
-  const submissionStatus = taskSubmission.data[0]?.attributes?.submitted_at;
+  const validSubmissionId = parseValidStrapiId(submissionId.value, 'task/submission/create.checkDataChanges');
+  if (validSubmissionId === null) {
+    return editorContent.value !== undefined;
+  }
+
+  const taskSubmission = await findOne<TaskSubmissionSimple>('task-submissions', validSubmissionId);
+  const submissionStatus = taskSubmission.data?.submitted_at;
 
   if (submissionStatus) {
     setMessage(t('components.courses.tasks.submission_modal.in_review'), 'blue', true, false, true);
-    isReadOnly.value = true;
+    isSubmitted.value = true;
     clearInterval(saveInterval);
     emit('update-task-status', 'in_review');
     saveSubmission();
     return false;
   }
 
-  const lastSubmission = taskSubmission.data && taskSubmission.data[0]?.attributes?.submission;
+  const lastSubmission = taskSubmission.data?.submission as any;
 
   if (!lastSubmission) {
     return editorContent.value !== undefined;
@@ -571,11 +649,11 @@ const checkDataChanges = async () => {
   }
 
   // Compare nested arrays
-  if (lastSubmission.content.length !== editorContent.value?.content.length) {
+  if (lastSubmission.content?.length !== editorContent.value?.content?.length) {
     return true;
   }
 
-  for (let i = 0; i < lastSubmission.content.length; i++) {
+  for (let i = 0; i < (lastSubmission.content?.length || 0); i++) {
     if (!lodash.isEqual(lastSubmission.content[i].content, toRaw(editorContent.value?.content[i].content))) {
       return true;
     }
@@ -587,6 +665,10 @@ const checkDataChanges = async () => {
 const openDialog = async () => {
   dialog.value = true;
   isLoading.value = true;
+  isSubmitted.value = false;
+  if (props.lastSubmission?.id) {
+    submissionId.value = parseValidStrapiId(props.lastSubmission.id, 'task/submission/create.openDialog') ?? 0;
+  }
   currentData.value = props.lastSubmission?.submission || undefined;
 
   await executeSubmissions();
@@ -603,8 +685,9 @@ const openDialog = async () => {
   isLoading.value = false;
 };
 const saveContent = async () => {
-  if (submissionId.value) {
-    await update('task-submissions', submissionId.value, {
+  const validSubmissionId = parseValidStrapiId(submissionId.value, 'task/submission/create.saveContent');
+  if (validSubmissionId !== null) {
+    await update('task-submissions', validSubmissionId, {
       submission: editorContent.value,
     });
     emit('update-submission');
@@ -613,7 +696,7 @@ const saveContent = async () => {
       task_member: props.taskMemberId,
       submission: editorContent.value,
     });
-    submissionId.value = submission.data.id;
+    submissionId.value = parseValidStrapiId(submission.data?.id, 'task/submission/create.saveContent') ?? 0;
     emit('update-submission');
   }
   if (props.taskStatus === 'to_do') {

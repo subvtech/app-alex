@@ -72,29 +72,6 @@
                   </alex-custom-button>
                 </div>
               </Transition>
-              <div
-                v-if="isCreatingTask && learningPlanStore.learningPlan?.classes?.length"
-                class="d-flex flex-column ga-2 mt-3"
-              >
-                <v-select
-                  v-model="newTaskAssignmentClassId"
-                  :items="learningPlanStore.learningPlan.classes"
-                  item-title="name"
-                  item-value="id"
-                  :label="$t('components.projects.individual_learning.tasks.selectClass')"
-                  density="comfortable"
-                  hide-details
-                  clearable
-                />
-                <v-checkbox
-                  v-model="newTaskAssignToClass"
-                  :label="$t('components.projects.individual_learning.tasks.addAllClassStudents')"
-                  density="compact"
-                  hide-details
-                  class="ma-0"
-                  :disabled="!newTaskAssignmentClassId"
-                />
-              </div>
             </div>
           </v-expansion-panel-text>
         </v-expansion-panel>
@@ -112,14 +89,15 @@
     :learningplan-id="learningPlanStore.learningPlan?.id || 0"
     :tags="taskDetails?.tags"
     :type="taskDetails?.type"
-    :assignment-class-id="taskAssignmentClassId"
-    :available-classes="learningPlanStore.learningPlan?.classes || []"
     :events="taskDetails?.task_events"
     :goals="taskDetails?.learning_goals"
     :members="taskDetails?.task_members"
     :description="taskDetails?.description || undefined"
     :submission-description="taskDetails?.submission_description"
     :has-submission="taskDetails?.submission_required"
+    :delivery-status="taskDeliveryStatus"
+    :allow-trail-contribution="taskDetails?.allow_trail_contribution"
+    :contribution-trail-id="taskDetails?.contribution_trail?.id"
     :can-change-from-review="taskDetails?.can_change_from_review"
     :send-after-deadline="taskDetails?.can_submit_after_deadline"
     :start-date="taskDetails?.start_at"
@@ -133,7 +111,6 @@
     @change-submission-description="handleChangeSubmissionDescription"
     @change-tags="handleChangeTags"
     @change-members="handleChangeMembers"
-    @change-assignment-class="handleChangeAssignmentClass"
     @change-title="handleChangeTitle"
     @change-can-alter-from-review="handleChangeAlterFromReview"
     @kanban-click="navigateTo(`tasks/${taskDetails?.id}`)"
@@ -193,13 +170,6 @@ const expand = ref([0, 0, 0, 0]);
 const isCreatingTask = ref(false);
 const taskTitle = ref('');
 const loader = ref(false);
-const newTaskAssignmentClassId = ref<number | null>(null);
-const newTaskAssignToClass = ref(false);
-watch(newTaskAssignmentClassId, (classId) => {
-  if (!classId) {
-    newTaskAssignToClass.value = false;
-  }
-});
 const { setMessage } = useMessageStore();
 const socket = useSocket();
 const learningPlanStore = useLearningPlanStore();
@@ -279,11 +249,6 @@ const handleCreateTask = async () => {
         submission_required: false,
         can_submit_after_deadline: false,
         can_change_from_review: false,
-        ...(newTaskAssignToClass.value &&
-          newTaskAssignmentClassId.value && {
-            type: 'individual' as TaskType,
-            assignment_class: newTaskAssignmentClassId.value,
-          }),
       });
       learningPlanStore.learningPlan?.tasks.push({
         id: res.data.id,
@@ -302,8 +267,6 @@ const handleCreateTask = async () => {
   }
   loader.value = false;
   taskTitle.value = '';
-  newTaskAssignmentClassId.value = null;
-  newTaskAssignToClass.value = false;
   isCreatingTask.value = false;
 };
 const toggleExpand = (index: number) => {
@@ -327,21 +290,12 @@ const tasksArray = computed(() => {
   learningPlanStore.learningPlan?.tasks
     .sort((a, b) => (a.position > b.position ? 1 : -1))
     .forEach((task) => {
-      const delivered = {
-        toDo: 0,
-        doing: 0,
-        underReview: 0,
-        completed: 0,
-      };
       if (tasksFilter.value?.select && task.type !== tasksFilter.value?.select) return;
       if (!isDateInRange(tasksFilter.value?.startDate, task.start_at)) return;
       if (!isDateInRange(tasksFilter.value?.finalDate, task.finish_at)) return;
+      const delivered = getDeliveryStatus(task.task_members);
       const students: TaskItem['students'] = [];
       task.task_members?.forEach((taskMember) => {
-        if (taskMember.status === 'to_do') delivered.toDo += 1;
-        if (taskMember.status === 'in_progress') delivered.doing += 1;
-        if (taskMember.status === 'in_review') delivered.underReview += 1;
-        if (taskMember.status === 'done') delivered.completed += 1;
         taskMember.learning_plan_group?.group_members?.forEach((student) => {
           const studentUser = student.student_member?.user;
           students.push({
@@ -389,10 +343,25 @@ const taskDetails = computed(() => {
   return null;
 });
 
-const taskAssignmentClassId = computed(() => {
-  const assignmentClass = taskDetails.value?.assignment_class;
-  return typeof assignmentClass === 'number' ? assignmentClass : assignmentClass?.id ?? null;
-});
+const getDeliveryStatus = (members?: TaskSimple['task_members']) => {
+  const delivered = {
+    toDo: 0,
+    doing: 0,
+    underReview: 0,
+    completed: 0,
+  };
+  members?.forEach((member) => {
+    if (member.status === 'to_do') delivered.toDo += 1;
+    if (member.status === 'in_progress') delivered.doing += 1;
+    if (member.status === 'in_review') delivered.underReview += 1;
+    if (member.status === 'done') delivered.completed += 1;
+  });
+  return delivered;
+};
+
+const taskDeliveryStatus = computed(() =>
+  taskDetails.value ? getDeliveryStatus(taskDetails.value.task_members) : undefined,
+);
 
 const filteredTasks = computed(() => {
   const draft = tasksArray.value[0].filter((task) =>
@@ -575,13 +544,8 @@ const handleChangeValues = (values: Partial<TaskSimple>) => {
     task.submission_required = values.submission_required!;
     task.can_submit_after_deadline = values.can_submit_after_deadline!;
     task.allowed_editor_plugins = values.allowed_editor_plugins!;
-  }
-};
-
-const handleChangeAssignmentClass = (classId: number | null) => {
-  const task = learningPlanStore.learningPlan?.tasks.find((item) => item.id === editTaskId.value);
-  if (task) {
-    task.assignment_class = classId;
+    task.allow_trail_contribution = values.allow_trail_contribution;
+    task.contribution_trail = values.contribution_trail;
   }
 };
 

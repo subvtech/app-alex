@@ -61,7 +61,56 @@
     "deliver_error": "Error sending submission, please try again",
     "in_review": "This task has been sent for review, it is not possible to edit it.",
     "save_btn": "Save",
-    "send_to_review_btn": "Send to review"
+    "send_to_review_btn": "Send to review",
+    "return_to_progress_btn": "Back to in progress"
   },
-  "noType": "(No type)"
+  "noType": "(No type)",
+  "evaluation_panel": {
+    "title": "Submission Evaluation",
+    "type": "Type:",
+    "rubric": "Rubric",
+    "group": "Group",
+    "criteria_group": "Criteria group",
+    "final_grade": "Final grade:"
+  },
+  "submission_items": {
+    "label": "Submission items",
+    "hint": "Define what the student must submit. Without items, the submission uses the free editor.",
+    "empty": "No items defined",
+    "add": "Add item",
+    "remove": "Remove",
+    "saveError": "Could not save the submission items, please try again",
+    "titleLabel": "Prompt",
+    "types": {
+      "text": "Text",
+      "image": "Image",
+      "video": "Video",
+      "file": "Attachment",
+      "url": "URL",
+      "quiz": "Quiz"
+    },
+    "quiz": {
+      "addQuestion": "Add question",
+      "statement": "Question",
+      "option": "Option {n}",
+      "addOption": "Add option",
+      "correctHint": "Mark the correct answer",
+      "true": "True",
+      "false": "False",
+      "correct": "Correct",
+      "incorrect": "Incorrect",
+      "questionTypes": {
+        "multiple_choice": "Multiple choice",
+        "true_false": "True or false",
+        "open": "Open answer"
+      }
+    },
+    "student": {
+      "textPlaceholder": "Write your answer",
+      "urlPlaceholder": "https://",
+      "upload": "Upload file",
+      "uploadError": "Could not upload the file, please try again",
+      "noAnswer": "No answer"
+    }
+  }
 }

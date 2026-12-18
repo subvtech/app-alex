@@ -22,10 +22,11 @@ export interface TaskSimple {
   can_submit_after_deadline: boolean;
   can_change_from_review: boolean;
   allowed_editor_plugins: string; // 'string, string, string';
+  allow_trail_contribution?: boolean;
+  contribution_trail?: TrailSimple | null;
   submission_description: string;
   learning_goals?: LearningPlanGoalSimple[];
   task_members?: TaskMember[];
-  assignment_class?: number | { id: number } | null;
   task_events?: TaskEvent[];
   tasks?: TaskSimple[];
   parent_task?: TaskSimple;
