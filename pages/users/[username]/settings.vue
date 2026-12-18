@@ -1,21 +1,10 @@
 <template>
-  <div
-    v-if="user && isCurrentUser"
-    class="d-flex flex-column flex-md-row gap-6 w-100"
-  >
+  <div v-if="user && isCurrentUser" class="d-flex flex-column flex-md-row gap-6 w-100">
     <alex-profile-settings-basic-info
       v-model:cpf="user.cpf"
       v-model:phone="user.phone"
       v-model:fullname="user.fullname"
-      @update="
-        (data) =>
-          emit(
-            'update',
-            { ...data },
-            [],
-            $t('components.profile.settings.update'),
-          )
-      "
+      @update="(data) => emit('update', { ...data }, [], $t('components.profile.settings.update'))"
     />
     <div class="d-flex flex-column gap-6 w-100">
       <alex-profile-settings-security :id="id" :email="user.email" />
@@ -26,6 +15,7 @@
         @update:wallet="linkWallet(id)"
         @remove:wallet="(walletId) => unlinkWallet(walletId)"
       />
+      <alex-profile-settings-ai-providers :user-id="id" />
     </div>
   </div>
 </template>

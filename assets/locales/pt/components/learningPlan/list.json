@@ -8,5 +8,7 @@
   "newPlan": "NOVO PLANO",
   "cancel": "Cancelar",
   "createTrail": "Criar Trilha de Aprendizagem",
-  "createPlan": "Criar Plano de Aprendizagem"
+  "createPlan": "Criar Plano de Aprendizagem",
+  "createManually": "Criar manualmente",
+  "createWithAi": "Criar com IA"
 }

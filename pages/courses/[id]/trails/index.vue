@@ -18,18 +18,34 @@
         density="comfortable"
       />
 
-      <alex-custom-button
-        v-if="effectiveUserIsFacilitator"
-        prepend-icon="mdi-plus"
-        size="large"
-        :disabled="!learningStructure"
-        @click="createTrailDialog = true"
-      >
-        {{ $t('pages.trails.newTrail') }}</alex-custom-button
-      >
+      <v-menu v-if="effectiveUserIsFacilitator">
+        <template #activator="{ props: menuProps }">
+          <alex-custom-button v-bind="menuProps" prepend-icon="mdi-plus" size="large" :disabled="!learningStructure">
+            {{ $t('pages.trails.newTrail') }}
+          </alex-custom-button>
+        </template>
+        <v-list>
+          <v-list-item @click="createTrailDialog = true">
+            <template #prepend>
+              <v-icon icon="mdi-pencil-outline" />
+            </template>
+            <v-list-item-title>
+              {{ $t('components.learningPlan.list.createManually') }}
+            </v-list-item-title>
+          </v-list-item>
+          <v-list-item @click="createAiTrail">
+            <template #prepend>
+              <v-icon icon="mdi-auto-fix" />
+            </template>
+            <v-list-item-title>
+              {{ $t('components.learningPlan.list.createWithAi') }}
+            </v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-menu>
     </div>
     <div
-      v-if="!trails.length"
+      v-if="!trails.length && !mockTrails.length"
       style="flex: 1"
       class="d-flex"
       :class="learningPlanStore.loading ? '' : 'align-center justify-center flex-column'"
@@ -49,6 +65,7 @@
     </div>
     <div v-else class="d-flex w-100 flex-column h-100" style="flex: 1">
       <v-data-iterator
+        v-if="trails.length"
         v-model:search="search"
         v-model:page="page"
         class="d-flex flex-column justify-space-between flex-start flex-grow-1 flex-shrink-1 position-relative"
@@ -95,6 +112,33 @@
           </div>
         </template>
       </v-data-iterator>
+      <div v-if="mockTrails.length" class="card-container w-100 mt-6">
+        <v-card
+          v-for="trail in mockTrails"
+          :key="trail.id"
+          class="rounded-xl learningplan-card"
+          :to="getAiTrailUrl(trail.id)"
+        >
+          <v-img class="rounded-xl ma-2" src="/images/cover_image_course.svg" height="112" cover />
+          <v-card-title>{{ trail.title }}</v-card-title>
+          <v-card-subtitle class="subtitle mt-2">
+            <div class="description">{{ trail.description }}</div>
+            <div class="mt-2">
+              {{
+                $t('pages.trails.ai.stageCount', {
+                  count: trail.stages.length,
+                })
+              }}
+            </div>
+          </v-card-subtitle>
+          <v-divider />
+          <v-card-actions class="justify-end">
+            <v-btn color="accent">
+              {{ $t('pages.trails.ai.openPreview') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </div>
     </div>
 
     <alex-custom-dialog
@@ -217,6 +261,7 @@ const search = ref('');
 const page = ref(1);
 
 const createTrailDialog = ref(false);
+const { drafts: aiTrailDrafts } = useAiTrailMocks(userStore.value?.id ?? 0);
 
 const learningPlanStore = useLearningPlanStore();
 const viewModeStudentStore = useViewModeStudentStore();
@@ -245,6 +290,10 @@ const trails = computed<TrailSimple[]>(() => {
     }) || []
   );
 });
+
+const mockTrails = computed(() =>
+  aiTrailDrafts.value.filter((draft) => draft.planId === Number(route.params.id) && draft.status === 'published'),
+);
 
 const showingData = (groupedItems) => {
   const itemsPerPage = search.value === '' ? 12 : groupedItems.length;
@@ -314,6 +363,13 @@ const navigate = (trailId: number, page) => {
 
   navigateTo(`/courses/${id}/trails/${trailId}${isSettingsPage ? '/settings' : ''}/`);
 };
+
+const createAiTrail = () => {
+  router.push(`/courses/${route.params.id}/trails/create-with-ai`);
+};
+
+const getAiTrailUrl = (draftId: string) =>
+  `/courses/${route.params.id}/trails/create-with-ai?draftId=${encodeURIComponent(draftId)}`;
 
 const handleCreatedTrail = async (id) => {
   const newTrail = await findOne('trails', id, {

@@ -4,28 +4,65 @@
       <v-col cols="12">
         <v-row justify="space-between" align="center">
           <v-col v-if="learningPlans.length" cols="3">
-            <v-text-field
-              :label="searchText"
-              outlined
-              background-color="white"
-              dense
-            />
+            <v-text-field :label="searchText" outlined background-color="white" dense />
           </v-col>
-          <alex-custom-button size="small" @click="openModal = true">
+          <v-menu v-if="parentLearningPlan">
+            <template #activator="{ props: menuProps }">
+              <alex-custom-button v-bind="menuProps" size="small">
+                {{ newButtonText }}
+              </alex-custom-button>
+            </template>
+            <v-list>
+              <v-list-item @click="openModal = true">
+                <template #prepend>
+                  <v-icon icon="mdi-pencil-outline" />
+                </template>
+                <v-list-item-title>
+                  {{ $t('components.learningPlan.list.createManually') }}
+                </v-list-item-title>
+              </v-list-item>
+              <v-list-item @click="createAiTrail">
+                <template #prepend>
+                  <v-icon icon="mdi-auto-fix" />
+                </template>
+                <v-list-item-title>
+                  {{ $t('components.learningPlan.list.createWithAi') }}
+                </v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+          <alex-custom-button v-else size="small" @click="openModal = true">
             {{ newButtonText }}
           </alex-custom-button>
         </v-row>
       </v-col>
       <v-row>
-        <v-col
-          v-for="(learningPlan, i) in learningPlans"
-          :key="`plan-${i}`"
-          cols="3"
-        >
-          <app-learning-plan-card
-            :learning-plan="learningPlan"
-            :view-plan-url="getPlanUrl(learningPlan)"
-          />
+        <v-col v-for="(learningPlan, i) in learningPlans" :key="`plan-${i}`" cols="3">
+          <app-learning-plan-card :learning-plan="learningPlan" :view-plan-url="getPlanUrl(learningPlan)" />
+        </v-col>
+        <v-col v-for="trail in mockTrails" :key="trail.id" cols="3">
+          <v-card class="rounded-xl learningplan-card" :to="getAiTrailUrl(trail.id)">
+            <v-img class="rounded-xl ma-2" src="/images/cover_image_course.svg" height="112" cover />
+            <v-card-title class="plan-title">
+              {{ trail.title }}
+            </v-card-title>
+            <v-card-subtitle class="subtitle mt-4">
+              <div class="description">{{ trail.description }}</div>
+              <div class="mt-2">
+                {{
+                  $t('pages.trails.ai.stageCount', {
+                    count: trail.stages.length,
+                  })
+                }}
+              </div>
+            </v-card-subtitle>
+            <v-divider />
+            <v-card-actions class="justify-end">
+              <v-btn color="accent">
+                {{ $t('pages.trails.ai.openPreview') }}
+              </v-btn>
+            </v-card-actions>
+          </v-card>
         </v-col>
       </v-row>
     </v-row>
@@ -56,15 +93,8 @@
             </v-col>
             <v-col cols="12">
               <v-row justify="center">
-                <v-btn class="mr-3" @click="cancelCreation">{{
-                  $t('components.learningPlan.list.cancel')
-                }}</v-btn>
-                <v-btn
-                  color="primary"
-                  :disabled="!formValid"
-                  :loading="saving"
-                  type="submit"
-                >
+                <v-btn class="mr-3" @click="cancelCreation">{{ $t('components.learningPlan.list.cancel') }}</v-btn>
+                <v-btn color="primary" :disabled="!formValid" :loading="saving" type="submit">
                   {{ $t('components.learningPlan.list.submit') }}
                 </v-btn>
               </v-row>
@@ -86,6 +116,7 @@ const { requiredRule, min5CharactersRule } = formRules;
 
 const strapi = useStrapiClient();
 const router = useRouter();
+const currentUser = useStrapiUser();
 
 const props = defineProps({
   learningPlans: {
@@ -115,6 +146,14 @@ const creationForm = ref<{
 const saving = ref(false);
 
 const createForm = ref();
+const { drafts: aiTrailDrafts } = useAiTrailMocks(currentUser.value?.id ?? 0);
+
+const mockTrails = computed(() => {
+  const planId = props.parentLearningPlan?.id;
+  if (!planId) return [];
+
+  return aiTrailDrafts.value.filter((draft) => draft.planId === planId && draft.status === 'published');
+});
 
 const searchText = computed(() => {
   return props.parentLearningPlan
@@ -139,6 +178,15 @@ const getPlanUrl = (learningPlan) => {
     ? `/learning-plans/${props.parentLearningPlan.id}/trails/${learningPlan.id}`
     : `/learning-plans/${learningPlan.id}`;
 };
+const getAiTrailUrl = (draftId: string) =>
+  `/learning-plans/${props.parentLearningPlan?.id}/trails/create-with-ai?draftId=${encodeURIComponent(draftId)}`;
+
+const createAiTrail = () => {
+  if (!props.parentLearningPlan) return;
+
+  router.push(`/learning-plans/${props.parentLearningPlan.id}/trails/create-with-ai`);
+};
+
 const cancelCreation = () => {
   openModal.value = false;
   createForm.value.reset();
@@ -174,11 +222,7 @@ const submit = async () => {
       body: formData,
     });
 
-    router.push(
-      isTrail
-        ? `/learning-plans/${parentPlanId}/trails/${res.id}`
-        : `/learning-plans/${res.id}`,
-    );
+    router.push(isTrail ? `/learning-plans/${parentPlanId}/trails/${res.id}` : `/learning-plans/${res.id}`);
   } catch (err) {
     saving.value = false;
     messageStore.message = err as string;

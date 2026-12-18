@@ -9,5 +9,42 @@
   "phonePlaceholder": "Type in your number",
   "cpf": "CPF",
   "update": "Personal Information updated",
-  "phoneDuplicated": "Phone number already taken."
+  "phoneDuplicated": "Phone number already taken.",
+  "aiProviders": {
+    "title": "AI providers",
+    "description": "Configure providers for AI-powered features.",
+    "addProvider": "Add provider",
+    "emptyState": "No providers configured.",
+    "provider": "Provider",
+    "providerNames": {
+      "gemini": "Gemini",
+      "copilot": "Copilot",
+      "grok": "Grok",
+      "claude": "Claude",
+      "local": "Local model",
+      "custom": "Other provider"
+    },
+    "customName": "Provider name",
+    "model": "Model",
+    "modelPlaceholder": "Enter the model identifier",
+    "endpoint": "Service URL",
+    "endpointPlaceholder": "E.g. http://localhost:11434",
+    "credential": "API key or token",
+    "credentialPlaceholder": "Enter the API key or token",
+    "credentialKeepHint": "Leave blank to keep the current credential.",
+    "credentialOptional": "Optional for custom providers.",
+    "testConnection": "Test connection",
+    "status": {
+      "notTested": "Not tested",
+      "connected": "Connected"
+    },
+    "editTitle": "Edit provider",
+    "editProvider": "Edit {name}",
+    "removeProvider": "Remove {name}",
+    "removeTitle": "Remove provider?",
+    "removeConfirmation": "Remove {name}?",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "save": "Save provider"
+  }
 }

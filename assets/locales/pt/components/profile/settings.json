@@ -8,5 +8,42 @@
     "save": "Salvar",
     "cpf": "CPF",
     "update": "Informações pessoais atualizadas.",
-    "phoneDuplicated": "Telefone não disponível."
+    "phoneDuplicated": "Telefone não disponível.",
+    "aiProviders": {
+        "title": "Provedores de IA",
+        "description": "Configure provedores para usar em recursos de inteligência artificial.",
+        "addProvider": "Adicionar provedor",
+        "emptyState": "Nenhum provedor configurado.",
+        "provider": "Provedor",
+        "providerNames": {
+            "gemini": "Gemini",
+            "copilot": "Copilot",
+            "grok": "Grok",
+            "claude": "Claude",
+            "local": "Modelo local",
+            "custom": "Outro provedor"
+        },
+        "customName": "Nome do provedor",
+        "model": "Modelo",
+        "modelPlaceholder": "Informe o identificador do modelo",
+        "endpoint": "Endereço do serviço",
+        "endpointPlaceholder": "Ex.: http://localhost:11434",
+        "credential": "Chave ou token",
+        "credentialPlaceholder": "Insira a chave ou o token",
+        "credentialKeepHint": "Deixe em branco para manter a credencial atual.",
+        "credentialOptional": "Opcional para provedores personalizados.",
+        "testConnection": "Testar conexão",
+        "status": {
+            "notTested": "Não testado",
+            "connected": "Conectado"
+        },
+        "editTitle": "Editar provedor",
+        "editProvider": "Editar {name}",
+        "removeProvider": "Remover {name}",
+        "removeTitle": "Remover provedor?",
+        "removeConfirmation": "Deseja remover {name}?",
+        "remove": "Remover",
+        "cancel": "Cancelar",
+        "save": "Salvar provedor"
+    }
 }

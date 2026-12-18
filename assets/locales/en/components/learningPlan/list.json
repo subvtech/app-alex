@@ -8,5 +8,7 @@
   "newPlan": "NEW PLAN",
   "cancel": "Cancel",
   "createTrail": "Create Learning Trail",
-  "createPlan": "Create Learning Plan"
+  "createPlan": "Create Learning Plan",
+  "createManually": "Create manually",
+  "createWithAi": "Create with AI"
 }
