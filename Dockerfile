@@ -15,6 +15,8 @@ ARG tiptap_app_id
 ARG tiptap_key
 ARG google_client_id
 ARG hocuspocus_url
+ARG offline_video_url
+ARG offline_video_media_url
 
 WORKDIR /opt/app
 RUN addgroup -S alex && adduser -S alex -G alex
@@ -32,6 +34,8 @@ ENV TIPTAP_APP_ID=$tiptap_app_id
 ENV TIPTAP_KEY=$tiptap_key
 ENV GOOGLE_CLIENT_ID=$google_client_id
 ENV HOCUSPOCUS_URL=$hocuspocus_url
+ENV OFFLINE_VIDEO_URL=$offline_video_url
+ENV OFFLINE_VIDEO_MEDIA_URL=$offline_video_media_url
 
 RUN npm config set "@tiptap-pro:registry" https://registry.tiptap.dev/
 RUN npm config set //registry.tiptap.dev/:_authToken $tiptap_key

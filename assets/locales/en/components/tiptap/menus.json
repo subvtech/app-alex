@@ -16,6 +16,7 @@
     "carousel": "Carousel",
     "image": "Image",
     "video": "Video",
+    "offlineVideo": "Video (YT / IG)",
     "link": "Link",
     "noResults": "No results found"
   },

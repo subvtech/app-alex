@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+.nuxt
+.output
+.nitro
+.cache
+dist
+coverage
+vps-deploy
+tiptap-offline-video
+Claude.pdf

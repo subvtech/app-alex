@@ -1,0 +1,46 @@
+{
+  "defaultProvider": "Vídeo",
+  "switchLabel": "Guardar offline",
+  "switchTooltip": {
+    "on": "Ligado: o vídeo é baixado para o servidor da trilha e toca sem depender da plataforma. Use apenas conteúdo próprio, institucional, com licença aberta ou autorizado.",
+    "off": "Desligado: o vídeo toca no player oficial da plataforma e precisa de internet. Ative apenas para conteúdo próprio, institucional, com licença aberta ou autorizado."
+  },
+  "mode": {
+    "offline": "Offline",
+    "online": "Online"
+  },
+  "input": {
+    "title": "Cole o link do vídeo",
+    "placeholder": "https://www.youtube.com/watch?v=... ou https://www.instagram.com/reel/...",
+    "submit": "Inserir",
+    "invalid": "Link inválido. Use um link de vídeo do YouTube ou do Instagram."
+  },
+  "iframeTitle": "Vídeo do {provider}",
+  "invalidLink": "Link de vídeo inválido.",
+  "downloading": {
+    "title": "Baixando para uso offline…",
+    "preparing": "Preparando…"
+  },
+  "error": {
+    "title": "Não foi possível guardar o vídeo offline."
+  },
+  "actions": {
+    "retry": "Tentar de novo",
+    "useOnline": "Usar versão online",
+    "remove": "Remover"
+  },
+  "badge": {
+    "online": "Online · precisa de internet",
+    "subtitleOne": "1 legenda",
+    "subtitleMany": "{count} legendas"
+  },
+  "viewSource": "Ver no {provider}",
+  "errors": {
+    "network": "Não foi possível falar com o servidor de mídia.",
+    "unauthorized": "Sua sessão expirou ou você não está autenticado. Faça login novamente.",
+    "rate_limited": "Muitas solicitações de download em sequência. Aguarde um minuto e tente novamente.",
+    "quota_exceeded": "O limite de armazenamento de vídeos offline foi atingido. Use a versão online ou avise o administrador.",
+    "insufficient_disk": "Espaço livre insuficiente no servidor para baixar o vídeo no momento.",
+    "fallback": "Falha ao baixar o vídeo para uso offline."
+  }
+}

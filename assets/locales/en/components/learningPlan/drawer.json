@@ -150,6 +150,7 @@
         "paragraph": "Paragraph",
         "image": "Image",
         "video": "Video",
+        "offlineVideo": "Video (YouTube / Instagram)",
         "carousel": "Gallery",
         "fileSet": "Document",
         "bookmark": "Link",

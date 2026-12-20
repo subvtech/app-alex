@@ -37,6 +37,8 @@ jobs:
             echo "open_ai_key=${{ secrets.OPEN_AI_KEY }}" >> "$GITHUB_OUTPUT"
             echo "matomo_app_id=${{ secrets.MATOMO_APP_ID }}" >> "$GITHUB_OUTPUT"
             echo "hocuspocus_url=${{ secrets.HOCUSPOCUS_URL }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_url=${{ secrets.OFFLINE_VIDEO_URL }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_media_url=${{ secrets.OFFLINE_VIDEO_MEDIA_URL }}" >> "$GITHUB_OUTPUT"
             echo "service=app" >> "$GITHUB_OUTPUT"
           else
             echo "tag=test" >> "$GITHUB_OUTPUT"
@@ -45,6 +47,8 @@ jobs:
             echo "open_ai_key=${{ secrets.OPEN_AI_KEY_TEST }}" >> "$GITHUB_OUTPUT"
             echo "matomo_app_id=${{ secrets.MATOMO_APP_ID_TEST }}" >> "$GITHUB_OUTPUT"
             echo "hocuspocus_url=${{ secrets.HOCUSPOCUS_URL_TEST }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_url=${{ secrets.OFFLINE_VIDEO_URL_TEST }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_media_url=${{ secrets.OFFLINE_VIDEO_MEDIA_URL_TEST }}" >> "$GITHUB_OUTPUT"
           fi
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -69,6 +73,8 @@ jobs:
             tiptap_key=${{ secrets.TIPTAP_KEY }}
             google_client_id=${{ secrets.GOOGLE_CLIENT_ID }}
             hocuspocus_url=${{ steps.vars.outputs.hocuspocus_url }}
+            offline_video_url=${{ steps.vars.outputs.offline_video_url }}
+            offline_video_media_url=${{ steps.vars.outputs.offline_video_media_url }}
 
   deploy:
     needs: docker-build
@@ -106,9 +112,13 @@ jobs:
           if [ "${{ github.base_ref }}" = "master" ]; then
             echo "strapi_url=${{ secrets.STRAPI_URL }}" >> "$GITHUB_OUTPUT"
             echo "hocuspocus_url=${{ secrets.HOCUSPOCUS_URL }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_url=${{ secrets.OFFLINE_VIDEO_URL }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_media_url=${{ secrets.OFFLINE_VIDEO_MEDIA_URL }}" >> "$GITHUB_OUTPUT"
           else
             echo "strapi_url=${{ secrets.STRAPI_TEST_URL }}" >> "$GITHUB_OUTPUT"
             echo "hocuspocus_url=${{ secrets.HOCUSPOCUS_URL_TEST }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_url=${{ secrets.OFFLINE_VIDEO_URL_TEST }}" >> "$GITHUB_OUTPUT"
+            echo "offline_video_media_url=${{ secrets.OFFLINE_VIDEO_MEDIA_URL_TEST }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Node.js
@@ -141,6 +151,10 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           HOCUSPOCUS_URL: ${{ steps.preview_vars.outputs.hocuspocus_url }}
           NUXT_PUBLIC_HOCUSPOCUS_URL: ${{ steps.preview_vars.outputs.hocuspocus_url }}
+          OFFLINE_VIDEO_URL: ${{ steps.preview_vars.outputs.offline_video_url }}
+          NUXT_PUBLIC_OFFLINE_VIDEO_URL: ${{ steps.preview_vars.outputs.offline_video_url }}
+          OFFLINE_VIDEO_MEDIA_URL: ${{ steps.preview_vars.outputs.offline_video_media_url }}
+          NUXT_PUBLIC_OFFLINE_VIDEO_MEDIA_URL: ${{ steps.preview_vars.outputs.offline_video_media_url }}
 
       - name: Deploy Project Artifacts to Vercel
         run: vercel deploy --prebuilt --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}
@@ -181,5 +195,9 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           HOCUSPOCUS_URL: ${{ secrets.HOCUSPOCUS_URL_TEST }}
           NUXT_PUBLIC_HOCUSPOCUS_URL: ${{ secrets.HOCUSPOCUS_URL_TEST }}
+          OFFLINE_VIDEO_URL: ${{ secrets.OFFLINE_VIDEO_URL_TEST }}
+          NUXT_PUBLIC_OFFLINE_VIDEO_URL: ${{ secrets.OFFLINE_VIDEO_URL_TEST }}
+          OFFLINE_VIDEO_MEDIA_URL: ${{ secrets.OFFLINE_VIDEO_MEDIA_URL_TEST }}
+          NUXT_PUBLIC_OFFLINE_VIDEO_MEDIA_URL: ${{ secrets.OFFLINE_VIDEO_MEDIA_URL_TEST }}
       - name: Deploy Project Artifacts to Vercel
         run: vercel deploy --prebuilt --prod --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}
