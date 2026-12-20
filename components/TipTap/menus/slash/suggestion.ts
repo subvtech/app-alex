@@ -168,6 +168,29 @@ export default function (allowedBlocks: string[]) {
           },
         },
         {
+          title: 'offlineVideo',
+          icon: 'mdi-youtube',
+          command: ({ editor, range }) => {
+            const id =
+              typeof crypto !== 'undefined' && 'randomUUID' in crypto
+                ? crypto.randomUUID()
+                : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+            editor
+              .chain()
+              .focus()
+              .deleteRange(range)
+              .insertContent({
+                type: 'offlineVideo',
+                attrs: {
+                  id,
+                  offline: false,
+                  status: 'idle',
+                },
+              })
+              .run();
+          },
+        },
+        {
           title: 'link',
           icon: 'mdi-link',
           command: ({ editor, range }) => {

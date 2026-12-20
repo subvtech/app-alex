@@ -128,6 +128,7 @@ export async function loadLanguageAsync(lang: SUPPORT_LOCALES_TYPE) {
     'tiptap/messages',
     'tiptap/mediaUpload',
     'tiptap/bookmark',
+    'tiptap/offlineVideo',
     'projects/create',
     'projects/sprint',
     'projects/individual_learning',

@@ -1,0 +1,46 @@
+{
+  "defaultProvider": "Video",
+  "switchLabel": "Save offline",
+  "switchTooltip": {
+    "on": "On: the video is downloaded to the trail server and plays without relying on the platform. Use only owned, institutional, open-licensed, or authorized content.",
+    "off": "Off: the video plays in the official platform player and requires internet. Enable only for owned, institutional, open-licensed, or authorized content."
+  },
+  "mode": {
+    "offline": "Offline",
+    "online": "Online"
+  },
+  "input": {
+    "title": "Paste the video link",
+    "placeholder": "https://www.youtube.com/watch?v=... or https://www.instagram.com/reel/...",
+    "submit": "Insert",
+    "invalid": "Invalid link. Use a YouTube or Instagram video link."
+  },
+  "iframeTitle": "{provider} video",
+  "invalidLink": "Invalid video link.",
+  "downloading": {
+    "title": "Downloading for offline use…",
+    "preparing": "Preparing…"
+  },
+  "error": {
+    "title": "Could not save the video offline."
+  },
+  "actions": {
+    "retry": "Try again",
+    "useOnline": "Use online version",
+    "remove": "Remove"
+  },
+  "badge": {
+    "online": "Online · requires internet",
+    "subtitleOne": "1 subtitle",
+    "subtitleMany": "{count} subtitles"
+  },
+  "viewSource": "View on {provider}",
+  "errors": {
+    "network": "Could not reach the media server.",
+    "unauthorized": "Your session expired or you are not signed in. Please log in again.",
+    "rate_limited": "Too many download requests in a row. Wait a minute and try again.",
+    "quota_exceeded": "The offline video storage quota has been reached. Use the online version or contact an administrator.",
+    "insufficient_disk": "Not enough free disk space on the server to download this video right now.",
+    "fallback": "Failed to download the video for offline use."
+  }
+}

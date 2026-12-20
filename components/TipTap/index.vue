@@ -56,12 +56,16 @@ import FileSet from './custom-plugins/file-set/Extension';
 import BookMark from './custom-plugins/bookmark/Extension';
 import Carousel from './custom-plugins/carousel/Extension';
 import MediaUpload from './custom-plugins/media-upload/Extension';
+import { createHttpDownloader, VideoDownloadError } from './custom-plugins/offline-video/downloader';
+import { OfflineVideo } from './custom-plugins/offline-video/Extension';
+import { parseVideoUrl } from './custom-plugins/offline-video/video-url';
 import VueDragHandle from './menus/drag/Extension.js';
 import { isTextSelected } from './menus/bubble/isTextSelected';
 import mentionSuggestion from './custom-plugins/mentions/Suggestions';
 
 const doc = new Y.Doc();
 const strapiClient = useStrapiClient();
+const strapiToken = useStrapiToken();
 const submissionEvaluation = useSubmissionEvaluationContext();
 const app = useNuxtApp();
 
@@ -351,10 +355,19 @@ onMounted(async () => {
 
         if (!text) return false;
 
+        const trimmed = text.trim();
+        const hasOfflineVideo = editor.value.extensionManager.extensions.some((ext) => ext.name === 'offlineVideo');
+        if (hasOfflineVideo && parseVideoUrl(trimmed)) {
+          return false;
+        }
+
         const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.?be)\/.+/;
         const vimeoRegex = /^(https?:\/\/)?(www\.)?(vimeo\.com)\/.+/;
 
-        if (youtubeRegex.test(text.trim()) || vimeoRegex.test(text.trim())) {
+        if (youtubeRegex.test(trimmed) || vimeoRegex.test(trimmed)) {
+          const hasMediaUpload = editor.value.extensionManager.extensions.some((ext) => ext.name === 'mediaUpload');
+          if (!hasMediaUpload) return false;
+
           event.preventDefault();
 
           editor.value
@@ -364,7 +377,7 @@ onMounted(async () => {
               type: 'mediaUpload',
               attrs: {
                 media: {
-                  src: text.trim(),
+                  src: trimmed,
                   title: 'Video',
                   id: null,
                   size: 100,
@@ -618,6 +631,43 @@ const blockToolsMap = {
     readOnly: () => !isEditable.value,
     endpoint: '/api/fetch-url',
   }),
+  OfflineVideo: OfflineVideo.configure({
+    offlineByDefault: false,
+    allowToggle: true,
+    readOnly: () => !isEditable.value,
+    downloader: createHttpDownloader({
+      endpoint: app.$config.public.offlineVideoUrl
+        ? `${String(app.$config.public.offlineVideoUrl).replace(/\/$/, '')}/api/video/offline`
+        : '/api/video/offline',
+      headers: (): Record<string, string> =>
+        strapiToken.value ? { Authorization: `Bearer ${strapiToken.value}` } : {},
+    }),
+    resolveMediaUrl: (path: string) => {
+      if (/^(https?:|blob:|data:)/.test(path)) return path;
+      const base = (app.$config.public.offlineVideoMediaUrl || app.$config.public.offlineVideoUrl) as
+        | string
+        | undefined;
+      const normalized = path.replace(/^\/+/, '');
+      return base ? `${base.replace(/\/$/, '')}/${normalized}` : `/${normalized}`;
+    },
+    formatError: (err: Error) => {
+      if (
+        err instanceof VideoDownloadError &&
+        ['network', 'unauthorized', 'rate_limited', 'quota_exceeded', 'insufficient_disk'].includes(err.code)
+      ) {
+        return t(`components.tiptap.offlineVideo.errors.${err.code}`);
+      }
+      return err.message || t('components.tiptap.offlineVideo.errors.fallback');
+    },
+    onError: (err: Error) => {
+      const message =
+        err instanceof VideoDownloadError &&
+        ['network', 'unauthorized', 'rate_limited', 'quota_exceeded', 'insufficient_disk'].includes(err.code)
+          ? t(`components.tiptap.offlineVideo.errors.${err.code}`)
+          : err.message || t('components.tiptap.offlineVideo.errors.fallback');
+      setMessage(message, 'error', true);
+    },
+  }),
 };
 
 const setAvailableBlocks = (blocks: string[]) => {
@@ -652,7 +702,7 @@ const setAvailableBlocks = (blocks: string[]) => {
         availableBlocks.push('MediaUpload');
         break;
       case 'video':
-        availableBlocks.push('MediaUpload');
+        availableBlocks.push('MediaUpload', 'OfflineVideo');
         break;
       case 'gallery':
         availableBlocks.push('Carousel');
@@ -693,7 +743,7 @@ const slashMenuBlocks = (blocks: string[]): string[] => {
         case 'image':
           return ['insert', 'image'];
         case 'video':
-          return ['insert', 'video'];
+          return ['insert', 'video', 'offlineVideo'];
         case 'gallery':
           return ['insert', 'carousel'];
         case 'document':
