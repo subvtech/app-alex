@@ -7,6 +7,8 @@ const {
   HOCUSPOCUS_URL,
   MATOMO_APP_ID,
   MATOMO_URL,
+  OFFLINE_VIDEO_MEDIA_URL,
+  OFFLINE_VIDEO_URL,
   OPEN_AI_KEY,
   STRAPI_URL = 'http://localhost:1337',
   TIPTAP_APP_ID,
@@ -125,6 +127,8 @@ export default defineNuxtConfig({
       useMock: USE_MOCK === 'true',
       googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
       hocuspocusUrl: HOCUSPOCUS_URL,
+      offlineVideoUrl: OFFLINE_VIDEO_URL,
+      offlineVideoMediaUrl: OFFLINE_VIDEO_MEDIA_URL,
     },
   },
   strapi: {
