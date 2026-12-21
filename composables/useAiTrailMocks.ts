@@ -20,6 +20,7 @@ export interface AiTrailReference {
   name: string;
   size: number;
   type: string;
+  content?: string;
 }
 
 export interface AiTrailDraft {
@@ -81,7 +82,7 @@ export const useAiTrailMocks = (userId: number) => {
     return draft;
   };
 
-  const addReference = (draftId: string, file: Pick<File, 'name' | 'size' | 'type'>) => {
+  const addReference = (draftId: string, file: Pick<File, 'name' | 'size' | 'type'> & { content?: string }) => {
     const draft = getDraft(draftId);
     if (!draft) return;
 
@@ -90,6 +91,7 @@ export const useAiTrailMocks = (userId: number) => {
       name: file.name,
       size: file.size,
       type: file.type,
+      content: file.content,
     });
   };
 

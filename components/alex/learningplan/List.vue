@@ -31,6 +31,16 @@
               </v-list-item>
             </v-list>
           </v-menu>
+          <alex-custom-button
+            v-if="parentLearningPlan"
+            class="ml-2"
+            variant="secondary"
+            size="small"
+            prepend-icon="mdi-creation-outline"
+            @click="generateWithAiDialog = true"
+          >
+            {{ $t('pages.trails.ai.generateModalTitle') }}
+          </alex-custom-button>
           <alex-custom-button v-else size="small" @click="openModal = true">
             {{ newButtonText }}
           </alex-custom-button>
@@ -103,6 +113,14 @@
         </v-card>
       </v-form>
     </v-dialog>
+    <alex-learningplan-trails-dialogs-generate-with-ai
+      v-if="parentLearningPlan && currentUser"
+      v-model="generateWithAiDialog"
+      :plan-id="parentLearningPlan.id"
+      :user-id="currentUser.id"
+      :username="currentUser.username"
+      @generated="openGeneratedPreview"
+    />
   </v-container>
 </template>
 <script setup lang="ts">
@@ -130,6 +148,7 @@ const props = defineProps({
 });
 
 const openModal = ref(false);
+const generateWithAiDialog = ref(false);
 const formValid = ref(false);
 const rules = ref({
   title: [requiredRule, min5CharactersRule],
@@ -185,6 +204,47 @@ const createAiTrail = () => {
   if (!props.parentLearningPlan) return;
 
   router.push(`/learning-plans/${props.parentLearningPlan.id}/trails/create-with-ai`);
+};
+
+const openGeneratedPreview = (
+  preview: {
+    title: string;
+    description: string;
+    objective: string;
+    audience: string;
+    stages: Array<{
+      title: string;
+      objective: string;
+      activity: string;
+      resources: string;
+      durationMinutes: number;
+    }>;
+  },
+  providerId: number,
+  prompt: string,
+  references: Array<{ name: string; type: string; size: number; content?: string }>,
+) => {
+  if (!props.parentLearningPlan) return;
+
+  const trailMocks = useAiTrailMocks(currentUser.value?.id ?? 0);
+  const draft = trailMocks.createDraft(props.parentLearningPlan.id, providerId);
+  draft.title = preview.title;
+  draft.description = preview.description;
+  draft.objective = preview.objective;
+  draft.audience = preview.audience;
+  draft.generated = true;
+  draft.messages.push({
+    id: `message-preview-${draft.id}`,
+    role: 'teacher',
+    content: prompt,
+  });
+
+  preview.stages.forEach((stage) => trailMocks.addStage(draft.id, stage));
+  references.forEach((reference) => trailMocks.addReference(draft.id, reference));
+
+  router.push(
+    `/learning-plans/${props.parentLearningPlan.id}/trails/create-with-ai?draftId=${encodeURIComponent(draft.id)}`,
+  );
 };
 
 const cancelCreation = () => {

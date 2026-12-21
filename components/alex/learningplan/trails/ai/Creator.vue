@@ -93,10 +93,10 @@
 
             <v-textarea
               v-model="messageText"
-              :label="draft.generated ? $t('pages.trails.ai.followUp') : $t('pages.trails.ai.initialRequest')"
+              :label="draft.generated ? $t('pages.trails.ai.improvement') : $t('pages.trails.ai.initialRequest')"
               :placeholder="
                 draft.generated
-                  ? $t('pages.trails.ai.followUpPlaceholder')
+                  ? $t('pages.trails.ai.improvementPlaceholder')
                   : $t('pages.trails.ai.initialRequestPlaceholder')
               "
               rows="3"
@@ -108,12 +108,12 @@
             <div class="d-flex justify-end">
               <v-btn
                 color="primary"
-                prepend-icon="mdi-send"
+                :prepend-icon="draft.generated ? 'mdi-auto-fix' : 'mdi-send'"
                 :loading="isGenerating"
                 :disabled="isSendDisabled"
                 @click="sendMessage"
               >
-                {{ $t('pages.trails.ai.send') }}
+                {{ draft.generated ? $t('pages.trails.ai.improve') : $t('pages.trails.ai.send') }}
               </v-btn>
             </div>
           </div>
@@ -254,8 +254,15 @@
               <v-btn v-if="isPublished" variant="text" @click="emit('back')">
                 {{ $t('pages.trails.ai.backToTrails') }}
               </v-btn>
-              <v-btn v-else color="primary" prepend-icon="mdi-publish" :disabled="!canPublish" @click="publish">
-                {{ $t('pages.trails.ai.publish') }}
+              <v-btn
+                v-else
+                color="primary"
+                prepend-icon="mdi-publish"
+                :disabled="!canPublish || isGenerating"
+                :loading="isGenerating"
+                @click="publish"
+              >
+                {{ $t('pages.trails.ai.approveSave') }}
               </v-btn>
             </div>
           </v-card-text>
@@ -270,6 +277,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAiProviders } from '~/composables/useAiProviders';
 import { useAiTrailMocks, type AiTrailDraft } from '~/composables/useAiTrailMocks';
+import { useTrailGeneration, type GeneratedTrailPreview } from '~/composables/useTrailGeneration';
 
 interface CreatorProps {
   planId: number;
@@ -289,6 +297,9 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { providers } = useAiProviders(props.userId);
 const trailMocks = useAiTrailMocks(props.userId);
+const trailGeneration = useTrailGeneration();
+const { create } = useStrapi();
+const learningPlanStore = useLearningPlanStore();
 const activeDraft = ref<AiTrailDraft | undefined>();
 if (props.draftId) {
   const requestedDraft = trailMocks.getDraft(props.draftId);
@@ -437,15 +448,82 @@ const sendMessage = async () => {
   trailMocks.addMessage(currentDraft.id, 'teacher', currentDraft.generated ? request : formatInitialMessage(request));
   messageText.value = '';
   isGenerating.value = true;
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  try {
+    const provider = selectedProvider.value;
+    if (!provider) return;
 
-  if (currentDraft.generated) {
-    applyRefinement(currentDraft, request);
-  } else {
-    generateInitialDraft(currentDraft);
+    const references = currentDraft.references.map((reference) => ({
+      name: reference.name,
+      type: reference.type,
+      size: reference.size,
+      content: reference.content,
+    }));
+    const providerPayload = {
+      type: provider.type,
+      model: provider.model,
+      endpoint: provider.endpoint,
+    };
+
+    let preview: GeneratedTrailPreview | null;
+    if (currentDraft.generated) {
+      preview = await trailGeneration.refine({
+        planId: props.planId,
+        providerId: provider.id,
+        provider: providerPayload,
+        instructions: request,
+        currentPreview: {
+          title: currentDraft.title,
+          description: currentDraft.description,
+          objective: currentDraft.objective,
+          audience: currentDraft.audience,
+          stages: currentDraft.stages,
+        },
+        references,
+      });
+    } else {
+      preview = await trailGeneration.generate({
+        planId: props.planId,
+        providerId: provider.id,
+        provider: providerPayload,
+        prompt: formatInitialMessage(request),
+        references,
+      });
+    }
+
+    if (!preview) return;
+
+    currentDraft.title = preview.title;
+    currentDraft.description = preview.description;
+    currentDraft.objective = preview.objective;
+    currentDraft.audience = preview.audience;
+    currentDraft.generated = true;
+    currentDraft.stages = preview.stages.map((stage, index) => ({
+      ...stage,
+      id: `stage-${currentDraft.id}-${Date.now()}-${index}`,
+    }));
+    if (currentDraft.generated && !currentDraft.messages.some((message) => message.role === 'assistant')) {
+      trailMocks.addMessage(
+        currentDraft.id,
+        'assistant',
+        t('pages.trails.ai.initialReply', { topic: topic.value.trim() || preview.title }),
+      );
+    } else if (request) {
+      currentDraft.revisionNotes.push(request);
+      trailMocks.addMessage(currentDraft.id, 'assistant', t('pages.trails.ai.refinementReply'));
+    }
+  } catch (error: any) {
+    console.error('[AiCreator]', error);
+    const { setMessage } = useMessageStore();
+    setMessage(
+      error?.data?.message ||
+        error?.message ||
+        (draft.value?.generated ? t('pages.trails.ai.refineError') : t('pages.trails.ai.generateError')),
+      'error',
+      true,
+    );
+  } finally {
+    isGenerating.value = false;
   }
-
-  isGenerating.value = false;
 };
 
 const addReferences = (files: File[] | File | null) => {
@@ -483,15 +561,90 @@ const removeStage = (index: number) => {
   draft.value.stages.splice(index, 1);
 };
 
-const publish = () => {
+const toTipTapDocument = (currentDraft: AiTrailDraft) => {
+  const content: Array<Record<string, any>> = [];
+  content.push({
+    type: 'heading',
+    attrs: { level: 1 },
+    content: [{ type: 'text', text: currentDraft.title }],
+  });
+  content.push({
+    type: 'paragraph',
+    content: [{ type: 'text', text: currentDraft.description }],
+  });
+
+  currentDraft.stages.forEach((stage, index) => {
+    content.push({
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: `${index + 1}. ${stage.title}` }],
+    });
+    if (stage.objective) {
+      content.push({
+        type: 'paragraph',
+        content: [{ type: 'text', text: `${t('pages.trails.ai.stageObjective')}: ${stage.objective}` }],
+      });
+    }
+    if (stage.activity) {
+      content.push({
+        type: 'paragraph',
+        content: [{ type: 'text', text: stage.activity }],
+      });
+    }
+    if (stage.resources) {
+      content.push({
+        type: 'paragraph',
+        content: [{ type: 'text', text: `${t('pages.trails.ai.suggestedResources')}: ${stage.resources}` }],
+      });
+    }
+  });
+
+  return { type: 'doc', content };
+};
+
+const publish = async () => {
   const currentDraft = draft.value;
-  if (!currentDraft || !trailMocks.publishDraft(currentDraft.id)) {
+  if (!currentDraft || !canPublish.value) {
     publishError.value = true;
     return;
   }
 
+  const standardStructure = learningPlanStore.learningPlan?.learning_structures?.find(
+    (structure) => structure.type === 'standard',
+  );
+  if (!standardStructure) {
+    publishError.value = true;
+    const { setMessage } = useMessageStore();
+    setMessage(t('pages.trails.error'), 'error', true);
+    return;
+  }
+
   publishError.value = false;
-  emit('published', currentDraft.id);
+  isGenerating.value = true;
+  try {
+    const trailResponse = await create('trails', {
+      title: currentDraft.title,
+      description: currentDraft.description,
+      learning_structure: standardStructure.id,
+    });
+    const trailId = trailResponse.data.id;
+
+    await create('structures', {
+      time: Date.now(),
+      version: 'tiptap-1.0',
+      blocks: toTipTapDocument(currentDraft),
+      trail: trailId,
+    });
+
+    trailMocks.publishDraft(currentDraft.id);
+    emit('published', currentDraft.id);
+  } catch (error) {
+    console.error('[AiCreator publish]', error);
+    const { setMessage } = useMessageStore();
+    setMessage(t('pages.trails.error'), 'error', true);
+  } finally {
+    isGenerating.value = false;
+  }
 };
 </script>
 

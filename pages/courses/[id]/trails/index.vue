@@ -13,36 +13,46 @@
         variant="outlined"
         hide-details
         class="w-50"
-        size="default"
         style="min-width: 160px; max-width: 320px"
         density="comfortable"
       />
 
-      <v-menu v-if="effectiveUserIsFacilitator">
-        <template #activator="{ props: menuProps }">
-          <alex-custom-button v-bind="menuProps" prepend-icon="mdi-plus" size="large" :disabled="!learningStructure">
-            {{ $t('pages.trails.newTrail') }}
-          </alex-custom-button>
-        </template>
-        <v-list>
-          <v-list-item @click="createTrailDialog = true">
-            <template #prepend>
-              <v-icon icon="mdi-pencil-outline" />
-            </template>
-            <v-list-item-title>
-              {{ $t('components.learningPlan.list.createManually') }}
-            </v-list-item-title>
-          </v-list-item>
-          <v-list-item @click="createAiTrail">
-            <template #prepend>
-              <v-icon icon="mdi-auto-fix" />
-            </template>
-            <v-list-item-title>
-              {{ $t('components.learningPlan.list.createWithAi') }}
-            </v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+      <div v-if="effectiveUserIsFacilitator" class="d-flex ga-2">
+        <alex-custom-button
+          variant="secondary"
+          prepend-icon="mdi-creation-outline"
+          size="large"
+          :disabled="!learningStructure"
+          @click="openGenerateWithAiDialog"
+        >
+          {{ $t('pages.trails.ai.generateModalTitle') }}
+        </alex-custom-button>
+        <v-menu>
+          <template #activator="{ props: menuProps }">
+            <alex-custom-button v-bind="menuProps" prepend-icon="mdi-plus" size="large" :disabled="!learningStructure">
+              {{ $t('pages.trails.newTrail') }}
+            </alex-custom-button>
+          </template>
+          <v-list>
+            <v-list-item @click="createTrailDialog = true">
+              <template #prepend>
+                <v-icon icon="mdi-pencil-outline" />
+              </template>
+              <v-list-item-title>
+                {{ $t('components.learningPlan.list.createManually') }}
+              </v-list-item-title>
+            </v-list-item>
+            <v-list-item @click="createAiTrail">
+              <template #prepend>
+                <v-icon icon="mdi-auto-fix" />
+              </template>
+              <v-list-item-title>
+                {{ $t('components.learningPlan.list.createWithAi') }}
+              </v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+      </div>
     </div>
     <div
       v-if="!trails.length && !mockTrails.length"
@@ -91,7 +101,7 @@
               @toggle-visibility="changeItemVisibility(index, item.raw.id)"
               @configurations="navigate(item.raw.id, 'settings')"
               @open="navigate(item.raw.id, 'trails')"
-              @copy="() => (openCopyDialog = item.raw)"
+              @copy="openTrailCopyDialog(item.raw)"
             />
           </div>
         </template>
@@ -142,12 +152,12 @@
     </div>
 
     <alex-custom-dialog
-      v-model="openCopyDialog"
+      v-model="copyDialogOpen"
       title="Copiar trilha"
       main-button-text="Copiar"
       :main-button-disabled="!selectedTrails.length"
-      @on-main-action="() => copyTrail()"
-      @on-secondary-action="() => (openCopyDialog = null)"
+      @on-main-action="copyTrail"
+      @on-secondary-action="closeTrailCopyDialog"
     >
       <p class="text-h4 text-gray-600 mb-3">Seus projetos</p>
       <div v-if="yourProjects.length" class="tw-flex tw-flex-col tw-gap-1">
@@ -233,13 +243,20 @@
       @course-created="handleCreatedTrail"
       @update:model-value="(e) => (createTrailDialog = e)"
     />
+    <alex-learningplan-trails-dialogs-generate-with-ai
+      v-if="effectiveUserIsFacilitator && userStore"
+      v-model="generateWithAiDialog"
+      :plan-id="+route.params.id"
+      :user-id="userStore.id"
+      :username="userStore.username"
+      @generated="openGeneratedPreview"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
 import type { TrailSimple } from '@/models/simple/trailSimple.model';
-import CreateDialog from '@/components/alex/learningplan/trails/dialogs/Create.vue';
+import { ref, watch } from 'vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -251,7 +268,8 @@ const strapiClient = useStrapiClient();
 const { setMessage } = useMessageStore();
 const socket = useSocket();
 
-const openCopyDialog = ref<TrailSimple | null>(null);
+const copyDialogOpen = ref(false);
+const trailToCopy = ref<TrailSimple | null>(null);
 const yourProjects = ref<LearningPlanMemberSimple[]>([]);
 const yourCourses = ref<LearningPlanMemberSimple[]>([]);
 const selectedTrails = ref<number[]>([]);
@@ -261,6 +279,7 @@ const search = ref('');
 const page = ref(1);
 
 const createTrailDialog = ref(false);
+const generateWithAiDialog = ref(false);
 const { drafts: aiTrailDrafts } = useAiTrailMocks(userStore.value?.id ?? 0);
 
 const learningPlanStore = useLearningPlanStore();
@@ -268,6 +287,10 @@ const viewModeStudentStore = useViewModeStudentStore();
 const effectiveUserIsFacilitator = computed(() => {
   return !viewModeStudentStore.viewAsStudent && learningPlanStore.userIsFacilitator;
 });
+
+const openGenerateWithAiDialog = () => {
+  generateWithAiDialog.value = true;
+};
 
 const refreshTrails = async () => {
   await learningPlanStore.loadLearningPlan(+route.params.id, false);
@@ -320,20 +343,30 @@ const toggleSelectedTrails = (id: number) => {
   }
 };
 
+const openTrailCopyDialog = (trail: TrailSimple) => {
+  trailToCopy.value = trail;
+  copyDialogOpen.value = true;
+};
+
+const closeTrailCopyDialog = () => {
+  copyDialogOpen.value = false;
+  trailToCopy.value = null;
+};
+
 const copyTrail = async () => {
-  let reloadAfter = selectedTrails.value.includes(+route.params.id);
+  const reloadAfter = selectedTrails.value.includes(+route.params.id);
   isCopying.value = true;
 
   await strapiClient('/learningplans/copy-trail', {
     method: 'POST',
     body: {
-      trailId: openCopyDialog.value?.id,
+      trailId: trailToCopy.value?.id,
       learningPlans: selectedTrails.value,
     },
   })
     .then(() => {
       setMessage('Trilhas copiadas com sucesso', 'success', true);
-      openCopyDialog.value = null;
+      closeTrailCopyDialog();
 
       if (reloadAfter) learningPlanStore.loadLearningPlan(+route.params.id);
     })
@@ -366,6 +399,46 @@ const navigate = (trailId: number, page) => {
 
 const createAiTrail = () => {
   router.push(`/courses/${route.params.id}/trails/create-with-ai`);
+};
+
+const openGeneratedPreview = (
+  preview: {
+    title: string;
+    description: string;
+    objective: string;
+    audience: string;
+    stages: Array<{
+      title: string;
+      objective: string;
+      activity: string;
+      resources: string;
+      durationMinutes: number;
+    }>;
+  },
+  providerId: number,
+  prompt: string,
+  references: Array<{ name: string; type: string; size: number; content?: string }>,
+) => {
+  const draft = useAiTrailMocks(userStore.value?.id ?? 0).createDraft(+route.params.id, providerId);
+  draft.title = preview.title;
+  draft.description = preview.description;
+  draft.objective = preview.objective;
+  draft.audience = preview.audience;
+  draft.generated = true;
+  draft.messages.push({
+    id: `message-preview-${draft.id}`,
+    role: 'teacher',
+    content: prompt,
+  });
+
+  preview.stages.forEach((stage) => {
+    useAiTrailMocks(userStore.value?.id ?? 0).addStage(draft.id, stage);
+  });
+  references.forEach((reference) => {
+    useAiTrailMocks(userStore.value?.id ?? 0).addReference(draft.id, reference);
+  });
+
+  router.push(`/courses/${route.params.id}/trails/create-with-ai?draftId=${encodeURIComponent(draft.id)}`);
 };
 
 const getAiTrailUrl = (draftId: string) =>
@@ -417,8 +490,9 @@ onBeforeUnmount(() => {
   socket.off('trails:update', refreshTrails);
 });
 
-watch(openCopyDialog, () => {
+watch(copyDialogOpen, (isOpen) => {
   selectedTrails.value = [];
+  if (!isOpen) trailToCopy.value = null;
 });
 
 watch(
